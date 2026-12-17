@@ -643,8 +643,20 @@
       </p>
 
       <form id="pin-modal-form" onsubmit="submitPinModal(event)" class="space-y-4">
-        <div>
-          <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Senha (4 letras ou números)</label>
+        <div id="pin-current-wrap" class="hidden">
+          <label class="block text-[11px] font-bold uppercase text-amber-300 mb-1">Senha Atual (4 letras ou números)</label>
+          <input
+            id="pin-current-input"
+            type="password"
+            maxlength="4"
+            autocomplete="off"
+            placeholder="Digite a senha atual"
+            class="w-full bg-slate-950 border border-amber-500/50 rounded-xl px-4 py-3 text-center text-lg font-extrabold tracking-[0.4em] text-white uppercase focus:outline-none focus:border-amber-400"
+          />
+        </div>
+
+        <div id="pin-new-wrap">
+          <label id="pin-code-label" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Senha (4 letras ou números)</label>
           <input
             id="pin-code-input"
             type="password"
@@ -653,8 +665,9 @@
             placeholder="Ex: A1B2 ou 1234"
             class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-center text-lg font-extrabold tracking-[0.4em] text-white uppercase focus:outline-none focus:border-amber-400"
           />
-          <p id="pin-modal-error" class="text-xs text-rose-400 mt-1.5 hidden"></p>
         </div>
+
+        <p id="pin-modal-error" class="text-xs text-rose-400 mt-1 hidden"></p>
 
         <div class="flex items-center justify-between gap-2 pt-1">
           <button type="button" id="pin-remove-btn" onclick="removeLossesPin()" class="hidden px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-bold text-rose-300 transition">
@@ -917,6 +930,9 @@
       document.getElementById("pin-modal-title").textContent = "🔒 Digite a Senha (4 letras ou números)";
       document.getElementById("pin-modal-desc").textContent =
         "Esta área (Prejuízos a Compensar) está protegida. Informe sua senha de 4 caracteres.";
+      document.getElementById("pin-current-wrap").classList.add("hidden");
+      document.getElementById("pin-new-wrap").classList.remove("hidden");
+      document.getElementById("pin-code-label").textContent = "Senha (4 letras ou números)";
       document.getElementById("pin-remove-btn").classList.add("hidden");
       document.getElementById("pin-submit-btn").textContent = "Desbloquear";
       const errEl = document.getElementById("pin-modal-error");
@@ -931,24 +947,47 @@
     }
 
     function openPinSettingsModal() {
-      pinModalMode = "set";
       pendingLossesTarget = null;
-      document.getElementById("pin-modal-title").textContent = "🔒 Configurar Senha (4 letras ou números)";
-      document.getElementById("pin-modal-desc").innerHTML =
-        'Escolha uma senha com exatamente <strong class="text-white">4 letras ou números</strong> (ex.: <span class="text-amber-300">1234</span>, <span class="text-amber-300">IR26</span> ou <span class="text-amber-300">A9B2</span>) para proteger <strong>Prejuízos a Compensar</strong>.';
+      const hasExistingPin = Boolean(state.lossesPin);
+      pinModalMode = hasExistingPin ? "change" : "set";
+
+      document.getElementById("pin-modal-title").textContent = hasExistingPin
+        ? "🔒 Alterar Senha (4 letras ou números)"
+        : "🔒 Cadastrar Senha (4 letras ou números)";
+
+      if (hasExistingPin) {
+        document.getElementById("pin-modal-desc").innerHTML =
+          'Para alterar ou remover a senha, informe primeiro a <strong class="text-amber-300">Senha Atual</strong> e depois a <strong class="text-white">Nova Senha</strong> (4 letras ou números).';
+        document.getElementById("pin-current-wrap").classList.remove("hidden");
+        document.getElementById("pin-code-label").textContent = "Nova Senha (4 letras ou números)";
+      } else {
+        document.getElementById("pin-modal-desc").innerHTML =
+          'Escolha uma senha com exatamente <strong class="text-white">4 letras ou números</strong> (ex.: <span class="text-amber-300">1234</span>, <span class="text-amber-300">IR26</span> ou <span class="text-amber-300">A9B2</span>) para proteger <strong>Prejuízos a Compensar</strong>.';
+        document.getElementById("pin-current-wrap").classList.add("hidden");
+        document.getElementById("pin-code-label").textContent = "Senha (4 letras ou números)";
+      }
+
+      document.getElementById("pin-new-wrap").classList.remove("hidden");
       const remBtn = document.getElementById("pin-remove-btn");
-      if (state.lossesPin) remBtn.classList.remove("hidden");
+      if (hasExistingPin) remBtn.classList.remove("hidden");
       else remBtn.classList.add("hidden");
       document.getElementById("pin-submit-btn").textContent = "Salvar Senha";
+
       const errEl = document.getElementById("pin-modal-error");
       errEl.classList.add("hidden");
       errEl.textContent = "";
-      const input = document.getElementById("pin-code-input");
-      input.value = "";
+      document.getElementById("pin-current-input").value = "";
+      document.getElementById("pin-code-input").value = "";
+
       const modal = document.getElementById("pin-modal");
       modal.classList.remove("hidden");
       modal.classList.add("flex");
-      setTimeout(() => input.focus(), 50);
+      setTimeout(() => {
+        const focusEl = hasExistingPin
+          ? document.getElementById("pin-current-input")
+          : document.getElementById("pin-code-input");
+        focusEl.focus();
+      }, 50);
     }
 
     function closePinModal() {
@@ -959,6 +998,18 @@
     }
 
     function removeLossesPin() {
+      const errEl = document.getElementById("pin-modal-error");
+      const curInput = document.getElementById("pin-current-input");
+      const currentTyped = String(curInput.value || "").trim().toUpperCase();
+      const savedPin = String(state.lossesPin || "").toUpperCase();
+
+      if (savedPin && currentTyped !== savedPin) {
+        errEl.textContent = "Digite a Senha Atual correta no primeiro campo para remover a senha.";
+        errEl.classList.remove("hidden");
+        curInput.focus();
+        return;
+      }
+
       state.lossesPin = "";
       lossesUnlocked = true;
       saveState();
@@ -969,9 +1020,22 @@
 
     function submitPinModal(e) {
       e.preventDefault();
+      const curInput = document.getElementById("pin-current-input");
       const input = document.getElementById("pin-code-input");
       const errEl = document.getElementById("pin-modal-error");
       const raw = String(input.value || "").trim().toUpperCase();
+      const savedPin = String(state.lossesPin || "").toUpperCase();
+
+      if (pinModalMode === "change" && savedPin) {
+        const currentTyped = String(curInput.value || "").trim().toUpperCase();
+        if (currentTyped !== savedPin) {
+          errEl.textContent = "Senha atual incorreta. Nenhuma alteração foi salva.";
+          errEl.classList.remove("hidden");
+          curInput.value = "";
+          curInput.focus();
+          return;
+        }
+      }
 
       if (!/^[A-Z0-9]{4}$/.test(raw)) {
         errEl.textContent = "A senha deve ter exatamente 4 caracteres (apenas letras ou números).";
@@ -980,17 +1044,19 @@
         return;
       }
 
-      if (pinModalMode === "set") {
+      if (pinModalMode === "set" || pinModalMode === "change") {
         state.lossesPin = raw;
         lossesUnlocked = true;
         saveState();
         updatePinButtonLabel();
         closePinModal();
-        alert("Senha de 4 caracteres salva para Prejuízos a Compensar!");
+        alert(pinModalMode === "change"
+          ? "Senha alterada com sucesso!"
+          : "Senha de 4 caracteres salva para Prejuízos a Compensar!");
         return;
       }
 
-      if (raw === String(state.lossesPin || "").toUpperCase()) {
+      if (raw === savedPin) {
         lossesUnlocked = true;
         updatePinButtonLabel();
         const target = pendingLossesTarget;
