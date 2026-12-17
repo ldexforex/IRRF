@@ -37,6 +37,9 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-losses-pin" onclick="openPinSettingsModal()" title="Definir ou alterar senha de 4 letras/números para Prejuízos a Compensar" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-amber-300 transition">
+          🔒 Senha Prejuízos (4)
+        </button>
         <button onclick="exportBackupJSON()" title="Salvar cópia de segurança de todas as notas e cotações" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-emerald-400 transition">
           Salvar Backup (.json)
         </button>
@@ -628,6 +631,48 @@
 
   </div>
 
+  <!-- Modal de Senha (4 letras ou números) para Prejuízos a Compensar -->
+  <div id="pin-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h3 id="pin-modal-title" class="text-base font-bold text-white">🔒 Senha de Acesso — Prejuízos a Compensar</h3>
+        <button onclick="closePinModal()" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">Fechar ✕</button>
+      </div>
+      <p id="pin-modal-desc" class="text-xs text-slate-400 mb-4">
+        Digite sua senha de <strong class="text-slate-200">4 caracteres</strong> (letras ou números).
+      </p>
+
+      <form id="pin-modal-form" onsubmit="submitPinModal(event)" class="space-y-4">
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Senha (4 letras ou números)</label>
+          <input
+            id="pin-code-input"
+            type="password"
+            maxlength="4"
+            autocomplete="off"
+            placeholder="Ex: A1B2 ou 1234"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-center text-lg font-extrabold tracking-[0.4em] text-white uppercase focus:outline-none focus:border-amber-400"
+          />
+          <p id="pin-modal-error" class="text-xs text-rose-400 mt-1.5 hidden"></p>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button type="button" id="pin-remove-btn" onclick="removeLossesPin()" class="hidden px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-bold text-rose-300 transition">
+            Remover Senha
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closePinModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition">
+              Cancelar
+            </button>
+            <button type="submit" id="pin-submit-btn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition">
+              Confirmar
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal de Diagnóstico / Conferência da Última Folha -->
   <div id="debug-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 shadow-2xl">
@@ -695,6 +740,7 @@
         if (Array.isArray(data.fxFlows)) state.fxFlows = data.fxFlows;
         if (Array.isArray(data.b3Losses)) state.b3Losses = data.b3Losses;
         if (Array.isArray(data.fxLosses)) state.fxLosses = data.fxLosses;
+        if (typeof data.lossesPin === "string") state.lossesPin = data.lossesPin;
         if (data.filters && typeof data.filters === "object") {
           state.filters = data.filters;
         }
@@ -719,6 +765,7 @@
         fxFlows: state.fxFlows,
         b3Losses: state.b3Losses,
         fxLosses: state.fxLosses,
+        lossesPin: state.lossesPin,
         filters: state.filters,
         updatedAt: new Date().toISOString()
       };
@@ -798,6 +845,7 @@
       fxFlows: "ir_forex_flows_v20",
       b3Losses: "ir_b3_losses_prev_v1",
       fxLosses: "ir_fx_losses_prev_v1",
+      lossesPin: "ir_losses_pin_v1",
       filters: "ir_period_filters_v8"
     };
 
@@ -822,6 +870,7 @@
       fxFlows: JSON.parse(localStorage.getItem(STORAGE_KEYS.fxFlows) || "null") || legacyDeposits,
       b3Losses: JSON.parse(localStorage.getItem(STORAGE_KEYS.b3Losses) || "[]"),
       fxLosses: JSON.parse(localStorage.getItem(STORAGE_KEYS.fxLosses) || "[]"),
+      lossesPin: localStorage.getItem(STORAGE_KEYS.lossesPin) || "",
       filters: JSON.parse(localStorage.getItem(STORAGE_KEYS.filters) || "null") || {
         b3: { year: "ALL", month: "ALL" },
         forex: { year: "ALL", month: "ALL" }
@@ -837,13 +886,129 @@
       localStorage.setItem(STORAGE_KEYS.fxFlows, JSON.stringify(state.fxFlows));
       localStorage.setItem(STORAGE_KEYS.b3Losses, JSON.stringify(state.b3Losses));
       localStorage.setItem(STORAGE_KEYS.fxLosses, JSON.stringify(state.fxLosses));
+      if (state.lossesPin) {
+        localStorage.setItem(STORAGE_KEYS.lossesPin, state.lossesPin);
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.lossesPin);
+      }
       localStorage.setItem(STORAGE_KEYS.filters, JSON.stringify(state.filters));
       scheduleCloudSave();
     }
 
     let activeB3Submenu = "trades";
 
-    function switchB3Submenu(sub) {
+    let lossesUnlocked = false;
+    let pendingLossesTarget = null; // { market: 'b3'|'forex', sub: 'losses' }
+    let pinModalMode = "unlock"; // "unlock" | "set"
+
+    function updatePinButtonLabel() {
+      const btn = document.getElementById("btn-losses-pin");
+      if (!btn) return;
+      if (state.lossesPin) {
+        btn.textContent = lossesUnlocked ? "🔓 Senha Prejuízos (Ativa)" : "🔒 Senha Prejuízos (Bloqueada)";
+      } else {
+        btn.textContent = "🔒 Senha Prejuízos (4)";
+      }
+    }
+
+    function openUnlockPinModal(target) {
+      pendingLossesTarget = target;
+      pinModalMode = "unlock";
+      document.getElementById("pin-modal-title").textContent = "🔒 Digite a Senha (4 letras ou números)";
+      document.getElementById("pin-modal-desc").textContent =
+        "Esta área (Prejuízos a Compensar) está protegida. Informe sua senha de 4 caracteres.";
+      document.getElementById("pin-remove-btn").classList.add("hidden");
+      document.getElementById("pin-submit-btn").textContent = "Desbloquear";
+      const errEl = document.getElementById("pin-modal-error");
+      errEl.classList.add("hidden");
+      errEl.textContent = "";
+      const input = document.getElementById("pin-code-input");
+      input.value = "";
+      const modal = document.getElementById("pin-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function openPinSettingsModal() {
+      pinModalMode = "set";
+      pendingLossesTarget = null;
+      document.getElementById("pin-modal-title").textContent = "🔒 Configurar Senha (4 letras ou números)";
+      document.getElementById("pin-modal-desc").innerHTML =
+        'Escolha uma senha com exatamente <strong class="text-white">4 letras ou números</strong> (ex.: <span class="text-amber-300">1234</span>, <span class="text-amber-300">IR26</span> ou <span class="text-amber-300">A9B2</span>) para proteger <strong>Prejuízos a Compensar</strong>.';
+      const remBtn = document.getElementById("pin-remove-btn");
+      if (state.lossesPin) remBtn.classList.remove("hidden");
+      else remBtn.classList.add("hidden");
+      document.getElementById("pin-submit-btn").textContent = "Salvar Senha";
+      const errEl = document.getElementById("pin-modal-error");
+      errEl.classList.add("hidden");
+      errEl.textContent = "";
+      const input = document.getElementById("pin-code-input");
+      input.value = "";
+      const modal = document.getElementById("pin-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closePinModal() {
+      const modal = document.getElementById("pin-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      pendingLossesTarget = null;
+    }
+
+    function removeLossesPin() {
+      state.lossesPin = "";
+      lossesUnlocked = true;
+      saveState();
+      updatePinButtonLabel();
+      closePinModal();
+      alert("Senha de Prejuízos a Compensar removida.");
+    }
+
+    function submitPinModal(e) {
+      e.preventDefault();
+      const input = document.getElementById("pin-code-input");
+      const errEl = document.getElementById("pin-modal-error");
+      const raw = String(input.value || "").trim().toUpperCase();
+
+      if (!/^[A-Z0-9]{4}$/.test(raw)) {
+        errEl.textContent = "A senha deve ter exatamente 4 caracteres (apenas letras ou números).";
+        errEl.classList.remove("hidden");
+        input.focus();
+        return;
+      }
+
+      if (pinModalMode === "set") {
+        state.lossesPin = raw;
+        lossesUnlocked = true;
+        saveState();
+        updatePinButtonLabel();
+        closePinModal();
+        alert("Senha de 4 caracteres salva para Prejuízos a Compensar!");
+        return;
+      }
+
+      if (raw === String(state.lossesPin || "").toUpperCase()) {
+        lossesUnlocked = true;
+        updatePinButtonLabel();
+        const target = pendingLossesTarget;
+        closePinModal();
+        if (target && target.market === "b3") {
+          applyB3Submenu(target.sub);
+        } else if (target && target.market === "forex") {
+          applyForexSubmenu(target.sub);
+        }
+      } else {
+        errEl.textContent = "Senha incorreta. Tente novamente.";
+        errEl.classList.remove("hidden");
+        input.value = "";
+        input.focus();
+      }
+    }
+
+    function applyB3Submenu(sub) {
       activeB3Submenu = sub;
       const isTrades = sub === "trades";
       const isLosses = sub === "losses";
@@ -859,7 +1024,7 @@
         : "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition";
     }
 
-    function switchForexSubmenu(sub) {
+    function applyForexSubmenu(sub) {
       activeForexSubmenu = sub;
       const isTrades = sub === "trades";
       const isFlows = sub === "flows";
@@ -884,6 +1049,22 @@
       btnLosses.className = isLosses
         ? "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-600 text-white transition"
         : "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition";
+    }
+
+    function switchB3Submenu(sub) {
+      if (sub === "losses" && state.lossesPin && !lossesUnlocked) {
+        openUnlockPinModal({ market: "b3", sub: "losses" });
+        return;
+      }
+      applyB3Submenu(sub);
+    }
+
+    function switchForexSubmenu(sub) {
+      if (sub === "losses" && state.lossesPin && !lossesUnlocked) {
+        openUnlockPinModal({ market: "forex", sub: "losses" });
+        return;
+      }
+      applyForexSubmenu(sub);
     }
 
     function onPeriodFilterChange() {
@@ -2945,6 +3126,7 @@
     }
 
     function renderAll() {
+      updatePinButtonLabel();
       syncYearFilterOptions();
       applyFilterDropdownsForActiveTab();
       const mf = state.filters[activeTab] || { year: "ALL", month: "ALL" };
@@ -3022,7 +3204,11 @@
       onB3LossTypeChange,
       removeB3Loss,
       addFxLoss,
-      removeFxLoss
+      removeFxLoss,
+      openPinSettingsModal,
+      closePinModal,
+      removeLossesPin,
+      submitPinModal
     });
 
     initFirebaseSync();
