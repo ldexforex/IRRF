@@ -23,42 +23,39 @@
 <body class="min-h-screen antialiased">
   <div class="max-w-6xl mx-auto px-4 py-8">
     <!-- Cabeçalho -->
-    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
-      <div>
+    <div class="flex flex-col gap-4 mb-6">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div class="flex flex-wrap items-center gap-2.5">
           <h1 class="text-2xl font-bold tracking-tight text-white">Calculadora IR — Notas de Corretagem</h1>
           <span id="cloud-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
             ● Nuvem: Conectando Firebase...
           </span>
         </div>
-        <p id="header-subtitle" class="text-sm text-slate-400 mt-1">
-          Acompanhamento anual com filtro por mês e backup: lê a <strong class="text-slate-200">última folha</strong> e extrai <strong class="text-blue-400">Total líquido da nota (C/D)</strong> e <strong class="text-amber-400">IRRF Day Trade (Projeção)</strong>
-        </p>
-      </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="btn-losses-pin" onclick="openPinSettingsModal()" title="Definir ou alterar senha de 4 letras/números para Prejuízos a Compensar" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-amber-300 transition">
-          🔒 Senha Prejuízos (4)
-        </button>
-        <button onclick="exportBackupJSON()" title="Salvar cópia de segurança de todas as notas e cotações" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-emerald-400 transition">
-          Salvar Backup (.json)
-        </button>
-        <label for="restore-backup-input" title="Restaurar arquivo de backup .json" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 cursor-pointer transition">
-          Restaurar Backup
-          <input id="restore-backup-input" type="file" accept=".json,application/json" class="hidden" onchange="importBackupJSON(this.files)" />
-        </label>
-        <button onclick="exportCSV()" title="Exportar tabela atual para Excel/CSV" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-blue-400 transition">
-          Exportar CSV
-        </button>
-
-        <div class="inline-flex rounded-2xl bg-slate-900/95 p-1.5 border border-slate-700 ml-1 shadow-lg">
-          <button id="tab-b3" onclick="switchTab('b3')" class="px-6 py-2.5 rounded-xl text-base sm:text-lg font-extrabold tracking-wide bg-blue-600 text-white transition">
-            Mercado B3
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-losses-pin" onclick="openPinSettingsModal()" title="Definir ou alterar senha de 4 letras/números para Prejuízos a Compensar" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-amber-300 transition">
+            🔒 Senha Prejuízos (4)
           </button>
-          <button id="tab-forex" onclick="switchTab('forex')" class="px-6 py-2.5 rounded-xl text-base sm:text-lg font-extrabold tracking-wide text-slate-400 hover:text-white transition">
-            Mercado Forex
+          <button onclick="exportBackupJSON()" title="Salvar cópia de segurança de todas as notas e cotações" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-emerald-400 transition">
+            Salvar Backup (.json)
+          </button>
+          <label for="restore-backup-input" title="Restaurar arquivo de backup .json" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 cursor-pointer transition">
+            Restaurar Backup
+            <input id="restore-backup-input" type="file" accept=".json,application/json" class="hidden" onchange="importBackupJSON(this.files)" />
+          </label>
+          <button onclick="exportCSV()" title="Exportar tabela atual para Excel/CSV" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-blue-400 transition">
+            Exportar CSV
           </button>
         </div>
+      </div>
+
+      <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button id="tab-b3" onclick="switchTab('b3')" class="w-full py-4 px-6 rounded-2xl text-xl sm:text-2xl font-extrabold tracking-wide bg-blue-600 text-white border border-blue-400/40 shadow-lg shadow-blue-950/50 transition cursor-pointer">
+          Mercado B3
+        </button>
+        <button id="tab-forex" onclick="switchTab('forex')" class="w-full py-4 px-6 rounded-2xl text-xl sm:text-2xl font-extrabold tracking-wide bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition cursor-pointer">
+          Mercado Forex
+        </button>
       </div>
     </div>
 
@@ -911,8 +908,8 @@
     let activeB3Submenu = "trades";
 
     let lossesUnlocked = false;
-    let pendingLossesTarget = null; // { market: 'b3'|'forex', sub: 'losses' }
-    let pinModalMode = "unlock"; // "unlock" | "set"
+    let pendingLossesTarget = null;
+    let pinModalMode = "unlock";
 
     function updatePinButtonLabel() {
       const btn = document.getElementById("btn-losses-pin");
@@ -1175,21 +1172,12 @@
       }
 
       document.getElementById("tab-b3").className = isB3
-        ? "px-4 py-1.5 rounded-lg text-sm font-semibold bg-blue-600 text-white transition"
-        : "px-4 py-1.5 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition";
+        ? "w-full py-4 px-6 rounded-2xl text-xl sm:text-2xl font-extrabold tracking-wide bg-blue-600 text-white border border-blue-400/40 shadow-lg shadow-blue-950/50 transition cursor-pointer"
+        : "w-full py-4 px-6 rounded-2xl text-xl sm:text-2xl font-extrabold tracking-wide bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition cursor-pointer";
 
       document.getElementById("tab-forex").className = !isB3
-        ? "px-4 py-1.5 rounded-lg text-sm font-semibold bg-emerald-600 text-white transition"
-        : "px-4 py-1.5 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition";
-
-      const subtitle = document.getElementById("header-subtitle");
-      if (isB3) {
-        subtitle.innerHTML =
-          'Acompanhamento anual com filtro por mês e backup: lê a <strong class="text-slate-200">última folha</strong> e extrai <strong class="text-blue-400">Total líquido da nota (C/D)</strong> e <strong class="text-amber-400">IRRF Day Trade (Projeção)</strong>';
-      } else {
-        subtitle.innerHTML =
-          'Modo Forex: calcula <strong class="text-emerald-400">Lucro / Prejuízo</strong> progressivo a cada nota lançada usando a <strong class="text-amber-400">cotação exata do dia</strong>';
-      }
+        ? "w-full py-4 px-6 rounded-2xl text-xl sm:text-2xl font-extrabold tracking-wide bg-emerald-600 text-white border border-emerald-400/40 shadow-lg shadow-emerald-950/50 transition cursor-pointer"
+        : "w-full py-4 px-6 rounded-2xl text-xl sm:text-2xl font-extrabold tracking-wide bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition cursor-pointer";
 
       renderAll();
     }
@@ -1197,7 +1185,7 @@
     function normalizeText(str) {
       return String(str || "")
         .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[̀-ͯ]/g, "")
         .replace(/\(\s+/g, "(")
         .replace(/\s+\)/g, ")")
         .replace(/\s+/g, " ")
@@ -1299,7 +1287,6 @@
       return Number(sorted[sorted.length - 1].rate) || 5.0773;
     }
 
-    // Cotação estritamente da DATA DE LIQUIDAÇÃO (dia exato em que a operação foi fechada)
     function getUsdRateForDate(dateStr) {
       const targetIso = dateStr && dateStr.includes("/") ? brToIsoDate(dateStr) : dateStr;
       if (targetIso) {
@@ -1309,7 +1296,6 @@
       return 0;
     }
 
-    // Consulta oficial PTAX de VENDA de FECHAMENTO do Banco Central do Brasil (API aberta Olinda) para a data exata
     async function fetchBcbPtaxRate(isoDate) {
       const m = String(isoDate || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
       if (!m) return null;
@@ -1638,7 +1624,6 @@
       const norm = normalizeText(fullText);
       const numToken = "([+\-−–—]?\s*(?:R\$|\$|USD|BRL)?\s*\d[\d\s.,]*[.,]\d{2}\s*(?:C|D)?)";
 
-      // Prioriza Closed Trade P/L / Closed P/L para pegar o resultado das operacoes e nao o saldo total com deposito/retirada
       const closedPlMatch = norm.match(/Closed\s+(?:Trade\s+)?P\/L\s*(?:[:|]\s*)*([+\-−–—]?\s*(?:R\$|\$|USD|BRL)?\s*\d[\d\s.,]*[.,]\d{2})/i);
       if (closedPlMatch && closedPlMatch[1]) {
         const val = parseFlexibleSignedNumber(closedPlMatch[1]);
@@ -1690,8 +1675,6 @@
       let finalDate = "--/--/----";
 
       if (market === "forex") {
-        // 1) Prioriza data da operacao / extrato no formato YYYY.MM.DD ou YYYY-MM-DD (ex: 2026.11.27 -> 27/11/2026)
-        // Evita pegar a data de impressao do PDF (ex: 16/12/2026) quando houver data real da operacao
         const isoMatch =
           norm.match(/(?:Currency:\s*USD|A\/C\s*No:\s*\d+|Orders:|Deals:)[\s\S]{0,180}?(\d{4})[\.\-](\d{2})[\.\-](\d{2})/i) ||
           norm.match(/\b(202\d)[\.\-](\d{2})[\.\-](\d{2})\b/);
@@ -1916,7 +1899,6 @@
           const dtCell = extractDateFromCell(rows[r][dateColIdx >= 0 ? dateColIdx : 0]) || extractDateFromCell(joinedRow);
           if (dtCell && !detectedDate) detectedDate = dtCell;
 
-          // 1. Procura por celula exata "Lucro líquido total" e pega o primeiro valor numerico a direita (mesmo com espaco apos "-")
           let lltCellVal = null;
           for (let c = 0; c < rows[r].length; c++) {
             const cNorm = normalizeText(String(rows[r][c] || "")).toLowerCase();
@@ -1988,7 +1970,7 @@
           for (let r = headerRowIdx + 1; r < rows.length; r++) {
             const row = rows[r];
             const rawJoined = normalizeText(row.join(" ")).toLowerCase();
-            if (!rawJoined || /^(total|resumo|subtotal|media|média)/.test(rawJoined)) continue;
+            if (!rawJoined || /^(total|resumo|subtotal|media|média) /.test(rawJoined)) continue;
 
             const val = extractSignedAmountFromCell(row[profitColIdx]);
             if (val !== null) {
@@ -2029,7 +2011,7 @@
           };
           const lowerName = normalizeText(file.name).toLowerCase();
           for (const [mKey, mNum] of Object.entries(monthNames)) {
-            if (new RegExp("\\b" + mKey + "\\b").test(lowerName)) {
+            if (new RegExp("\b" + mKey + "\b").test(lowerName)) {
               const yrMatch = lowerName.match(/\b(202\d)\b/);
               const yr = yrMatch ? yrMatch[1] : "2026";
               detectedDate = `01/${mNum}/${yr}`;
@@ -2340,7 +2322,7 @@
             running.toFixed(2).replace(".", ",")
           ];
         });
-        const csvContent = "\uFEFF" + [header, ...rows].map((r) => r.join(";")).join("\n");
+        const csvContent = "﻿" + [header, ...rows].map((r) => r.join(";")).join("\n");
         const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -2361,7 +2343,7 @@
         n.liquido < 0 ? "D" : "C",
         n.irrfDayTrade.toFixed(2).replace(".", ",")
       ]);
-      const csvContent = "\uFEFF" + [header, ...rows].map((r) => r.join(";")).join("\n");
+      const csvContent = "﻿" + [header, ...rows].map((r) => r.join(";")).join("\n");
       const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -2392,7 +2374,6 @@
 
       document.getElementById("b3-total-irrf").textContent = formatBRL(totalIrrf, false);
 
-      // Cálculo exato Day Trade B3 (alinhado com Prejuízos e IRRF a Compensar):
       const prevLossDT = state.b3Losses
         .filter((p) => (p.entryType || "prejuizo") === "prejuizo" && p.mod === "day_trade")
         .reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
@@ -2404,7 +2385,6 @@
       const saldoRestanteDT = Math.max(0, prevLossDT - compensadoDT) + (totalLiquido < 0 ? Math.abs(totalLiquido) : 0);
       const baseCalculoDT = totalLiquido > 0 ? Math.max(0, totalLiquido - prevLossDT) : 0;
       const impostoBrutoDT = baseCalculoDT * 0.20;
-      // Primeiro abate o IRRF a Compensar (ou soma com o IRRF das notas) para garantir que o saldo seja consumido quando há imposto devido
       const irrfCompUsado = impostoBrutoDT > 0 ? Math.min(impostoBrutoDT, irrfCompInicial) : 0;
       const aposIrrfComp = Math.max(0, impostoBrutoDT - irrfCompUsado);
       const irrfNotasUsado = Math.min(aposIrrfComp, totalIrrf);
@@ -2555,7 +2535,6 @@
         return;
       }
 
-      // Tenta hoje e ate 5 dias anteriores (caso seja fim de semana ou feriado sem boletim de hoje)
       const base = new Date(`${todayIso}T12:00:00`);
       for (let offset = 0; offset <= 5; offset++) {
         const dt = new Date(base);
@@ -2619,9 +2598,6 @@
       ensureAutoPtaxForDates();
     }
 
-    // Calcula variacao cambial de cada lancamento de deposito/retirada (custo medio ponderado em R$):
-    // Ex.: deposita 200 USD a 5,1853 (custo R$ 1.037,06; custo medio R$ 5,1853/USD).
-    // Retira 100 USD a 5,3484 (recebe R$ 534,84; custo dos 100 USD = R$ 518,53; variacao cambial = +R$ 16,31).
     function computeForexFlowsAccounting(flows) {
       const sorted = [...flows].sort((a, b) => {
         const da = a.dateIso || brToIsoDate(a.dateBr) || "";
@@ -2906,8 +2882,6 @@
         `Convertido pela PTAX de venda de fechamento: ${formatBRL(totalBrlConverted, true)}`;
       document.getElementById("forex-total-brl-card").textContent = formatBRL(totalBrlConverted, true);
 
-      // Cálculo exato Forex / Exterior (Lei 14.754/2023) — vinculado APENAS a Resultados de Trade x Prejuízos a Compensar
-      // Depósitos e Retiradas ficam independentes (apenas para registro)
       const totalFxPrevLoss = state.fxLosses.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
       const resultadoBrutoExterior = totalBrlConverted;
       const compensadoFx = resultadoBrutoExterior > 0 ? Math.min(resultadoBrutoExterior, totalFxPrevLoss) : 0;
@@ -3090,7 +3064,6 @@
 
       const baseDT = totalLiqB3 > 0 ? Math.max(0, totalLiqB3 - totalDT) : 0;
       const impostoBrutoDT = baseDT * 0.20;
-      // Consome primeiro o saldo de IRRF a Compensar cadastrado, depois o IRRF retido nas notas do período
       const irrfCompUsado = impostoBrutoDT > 0 ? Math.min(impostoBrutoDT, totalIrrfComp) : 0;
       const aposIrrfComp = Math.max(0, impostoBrutoDT - irrfCompUsado);
       const irrfNotasUsado = Math.min(aposIrrfComp, totalIrrfB3);
@@ -3167,7 +3140,6 @@
 
       const filteredFx = getFilteredNotes("forex", true);
       const tradesBrl = filteredFx.reduce((acc, n) => acc + (Number(n.liquido) || 0) * getUsdRateForDate(n.dataPregao), 0);
-      // Vinculado APENAS a Resultados de Trade (Depósitos e Retiradas são apenas para registro)
       const bruto = tradesBrl;
 
       const compensadoFx = bruto > 0 ? Math.min(bruto, totalFxLoss) : 0;
