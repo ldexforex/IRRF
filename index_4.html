@@ -92,18 +92,15 @@
       <!-- Seletor de Menus do Mercado B3 -->
       <div class="card-surface rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-blue-400">Menus do Mercado B3</span>
-          <p class="text-xs text-slate-400 mt-0.5">Escolha entre <strong>Notas de Corretagem</strong> ou <strong>Prejuízos a Compensar</strong></p>
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-400">Mercado B3</span>
+          <p class="text-xs text-slate-400 mt-0.5"><strong>1. Notas</strong> ou <strong>2. Prejuízos e IRRF</strong></p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button id="b3-subtab-trades" onclick="switchB3Submenu('trades')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white transition">
-            1. Operações / Notas
+            1. Notas
           </button>
           <button id="b3-subtab-losses" onclick="switchB3Submenu('losses')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition">
-            2. Prejuízos a Compensar
-          </button>
-          <button id="b3-subtab-irrf-antigo" onclick="switchB3Submenu('irrf_antigo')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition">
-            3. IRRF Antigo (Declaração)
+            2. Prejuízos e IRRF
           </button>
         </div>
       </div>
@@ -204,64 +201,38 @@
       </div>
       </div>
 
-      <!-- SUBMENU 2 B3: PREJUÍZOS A COMPENSAR -->
-      <div id="b3-submenu-losses" class="space-y-6 hidden">
-        <div class="card-surface rounded-2xl p-4 border-rose-500/30 text-xs text-slate-300">
-          <strong class="text-rose-400">Regra B3:</strong> Prejuízos acumulados de <strong>anos anteriores</strong> só compensam lucros da <strong>mesma modalidade</strong> (Day Trade abate Day Trade; Swing Trade abate Swing Trade). Você também pode cadastrar o <strong>IRRF a Compensar</strong> da declaração para abater do imposto/DARF devido. Nunca misturar com o Mercado Forex.
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="card-surface rounded-2xl p-5 border-rose-500/30">
-            <span class="text-xs font-bold uppercase tracking-wider text-rose-400">● Saldo a Compensar — Day Trade</span>
-            <div id="b3-loss-total-dt" class="text-2xl sm:text-3xl font-extrabold text-rose-400 mt-2 tabular-nums">R$ 0,00</div>
-            <p id="b3-loss-dt-hint" class="text-xs text-slate-400 mt-1.5">Inicial: R$ 0,00 | Abatido pelos ganhos: R$ 0,00</p>
-          </div>
-          <div class="card-surface rounded-2xl p-5 border-rose-500/30">
-            <span class="text-xs font-bold uppercase tracking-wider text-rose-400">● Saldo a Compensar — Swing Trade</span>
-            <div id="b3-loss-total-st" class="text-2xl sm:text-3xl font-extrabold text-rose-400 mt-2 tabular-nums">R$ 0,00</div>
-            <p class="text-xs text-slate-400 mt-1.5">Saldo de anos anteriores para abater Swing Trade (15%)</p>
-          </div>
-          <div class="card-surface rounded-2xl p-5 border-amber-500/30">
-            <span class="text-xs font-bold uppercase tracking-wider text-amber-400">● IRRF a Compensar (Declaração)</span>
-            <div id="b3-irrf-comp-total" class="text-2xl sm:text-3xl font-extrabold text-amber-400 mt-2 tabular-nums">R$ 0,00</div>
-            <p id="b3-irrf-comp-hint" class="text-xs text-slate-400 mt-1.5">Saldo inicial: R$ 0,00 | Utilizado no DARF: R$ 0,00</p>
-          </div>
-          <div class="card-surface rounded-2xl p-5 border-blue-500/30">
-            <span class="text-xs font-bold uppercase tracking-wider text-blue-400">● DARF Estimado (Após Compensação)</span>
-            <div id="b3-loss-darf-est" class="text-2xl sm:text-3xl font-extrabold text-blue-400 mt-2 tabular-nums">R$ 0,00</div>
-            <p id="b3-loss-darf-hint" class="text-xs text-slate-400 mt-1.5">Já descontando prejuízos, IRRF notas e IRRF a compensar</p>
-          </div>
-        </div>
-
-        <div class="card-surface rounded-2xl p-6">
-          <h2 class="text-lg font-bold text-white mb-1">Cadastrar Prejuízo ou IRRF a Compensar — Mercado B3</h2>
-          <p class="text-xs text-slate-400 mb-4">Escolha se deseja cadastrar um <strong>Prejuízo de Anos Anteriores</strong> ou o <strong>IRRF a Compensar</strong> da declaração</p>
-
-          <div class="grid grid-cols-1 sm:grid-cols-6 gap-3 bg-slate-950/60 border border-slate-800 rounded-xl p-4 mb-4">
+      <!-- SUBMENU 2 B3: PREJUÍZOS E IRRF (ORGANIZADO) -->
+      <div id="b3-submenu-losses" class="space-y-5 hidden">
+        <!-- Caixinha compacta no topo para registrar Prejuízos / IRRF -->
+        <div class="card-surface rounded-2xl p-4 border-blue-500/30">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
             <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Tipo</label>
+              <h2 class="text-sm font-bold text-white">Cadastrar Prejuízo ou IRRF a Compensar — B3</h2>
+              <p class="text-[11px] text-slate-400">Foco: Day Trade, IRRF e Swing Trade — tudo em um só lugar</p>
+            </div>
+            <span class="text-[11px] text-amber-300 font-semibold">IRRF Antigo não é alterado por notas novas</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+            <div class="sm:col-span-2">
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Tipo / Modalidade</label>
               <select id="b3-loss-type" onchange="onB3LossTypeChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
-                <option value="prejuizo">Prejuízo a Compensar</option>
+                <option value="day_trade">Prejuízo — Day Trade</option>
+                <option value="irrf_compensar">IRRF a Compensar (Declaração)</option>
+                <option value="swing_trade">Prejuízo — Swing Trade</option>
               </select>
             </div>
             <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Ano de Origem</label>
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Ano</label>
               <input id="b3-loss-year" type="number" min="2000" max="2030" value="2025" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500" />
             </div>
-            <div id="b3-loss-mod-wrap">
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Modalidade</label>
-              <select id="b3-loss-mod" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
-                <option value="day_trade">Day Trade</option>
-                <option value="swing_trade">Swing Trade / Comum</option>
-              </select>
-            </div>
             <div>
-              <label id="b3-loss-amount-label" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Valor (R$)</label>
+              <label id="b3-loss-amount-label" class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Valor (R$)</label>
               <input id="b3-loss-amount" type="text" placeholder="Ex: 1200,00" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500" />
             </div>
             <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Observação</label>
-              <input id="b3-loss-obs" type="text" placeholder="Ex: Saldo IRPF 2025" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500" />
+              <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Observação</label>
+              <input id="b3-loss-obs" type="text" placeholder="Ex: Saldo 2025" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500" />
             </div>
             <div class="flex items-end">
               <button onclick="addB3Loss()" class="w-full px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">
@@ -269,7 +240,47 @@
               </button>
             </div>
           </div>
+        </div>
 
+        <!-- 5 Cards na ordem exata: Day Trade | IRRF a Compensar | IRRF do Ano | DARF Estimado | Swing Trade -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div class="card-surface rounded-2xl p-5 border-rose-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-rose-400">● Saldo a Compensar — Day Trade</span>
+            <div id="b3-loss-total-dt" class="text-2xl font-extrabold text-rose-400 mt-2 tabular-nums">R$ 0,00</div>
+            <p id="b3-loss-dt-hint" class="text-[11px] text-slate-400 mt-1.5">Inicial: R$ 0,00 | Abatido: R$ 0,00</p>
+          </div>
+
+          <div class="card-surface rounded-2xl p-5 border-amber-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-400">● IRRF a Compensar (Declaração)</span>
+            <div id="b3-irrf-comp-total" class="text-2xl font-extrabold text-amber-400 mt-2 tabular-nums">R$ 0,00</div>
+            <p id="b3-irrf-comp-hint" class="text-[11px] text-slate-400 mt-1.5">Saldo histórico separado</p>
+          </div>
+
+          <div class="card-surface rounded-2xl p-5 border-cyan-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">● IRRF do Ano (Notas Lançadas)</span>
+            <div id="b3-irrf-ano-notas" class="text-2xl font-extrabold text-cyan-400 mt-2 tabular-nums">R$ 0,00</div>
+            <p id="b3-irrf-ano-notas-hint" class="text-[11px] text-slate-400 mt-1.5">Soma retida nas notas do período</p>
+          </div>
+
+          <div class="card-surface rounded-2xl p-5 border-blue-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-400">● DARF Estimado (Após Compensação)</span>
+            <div id="b3-loss-darf-est" class="text-2xl font-extrabold text-blue-400 mt-2 tabular-nums">R$ 0,00</div>
+            <p id="b3-loss-darf-hint" class="text-[11px] text-slate-400 mt-1.5">Base × 20% − IRRF notas</p>
+          </div>
+
+          <div class="card-surface rounded-2xl p-5 border-slate-600/50">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-300">● Saldo a Compensar — Swing Trade</span>
+            <div id="b3-loss-total-st" class="text-2xl font-extrabold text-slate-200 mt-2 tabular-nums">R$ 0,00</div>
+            <p class="text-[11px] text-slate-400 mt-1.5">Para abater Swing Trade (15%)</p>
+          </div>
+        </div>
+
+        <!-- Tabela única consolidada -->
+        <div class="card-surface rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-white">Registros Salvos (Day Trade, IRRF e Swing Trade)</h3>
+            <span class="text-[11px] text-slate-400">Ordenado por prioridade</span>
+          </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
               <thead>
@@ -287,69 +298,8 @@
         </div>
       </div>
 
-      <!-- SUBMENU 3 B3: IRRF ANTIGO (DECLARAÇÃO) & IRRF DO ANO -->
-      <div id="b3-submenu-irrf-antigo" class="space-y-6 hidden">
-        <div class="card-surface rounded-2xl p-4 border-amber-500/30 text-xs text-slate-300">
-          <strong class="text-amber-400">Separação IRRF:</strong> O <strong>IRRF Antigo (Declaração)</strong> fica guardado nesta aba separada e <strong>não é alterado</strong> automaticamente quando você lança notas de ganho dentro do prejuízo a compensar. O <strong>IRRF do Ano (Notas)</strong> soma o 1% retido nas notas lançadas no período.
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="card-surface rounded-2xl p-5 border-amber-500/30">
-            <span class="text-xs font-bold uppercase tracking-wider text-amber-400">● IRRF Antigo (Declaração)</span>
-            <div id="b3-irrf-antigo-total" class="text-2xl sm:text-3xl font-extrabold text-amber-400 mt-2 tabular-nums">R$ 0,00</div>
-            <p class="text-xs text-slate-400 mt-1.5">Saldo histórico separado (não mexe com notas novas)</p>
-          </div>
-          <div class="card-surface rounded-2xl p-5 border-blue-500/30">
-            <span class="text-xs font-bold uppercase tracking-wider text-blue-400">● IRRF do Ano (Notas Lançadas)</span>
-            <div id="b3-irrf-ano-notas" class="text-2xl sm:text-3xl font-extrabold text-blue-400 mt-2 tabular-nums">R$ 0,00</div>
-            <p id="b3-irrf-ano-notas-hint" class="text-xs text-slate-400 mt-1.5">Soma do IRRF retido nas notas do período filtrado</p>
-          </div>
-          <div class="card-surface rounded-2xl p-5 border-emerald-500/30">
-            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">● IRRF Usado no DARF (Período)</span>
-            <div id="b3-irrf-usado-darf" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-2 tabular-nums">R$ 0,00</div>
-            <p class="text-xs text-slate-400 mt-1.5">Só abate quando sobra lucro após prejuízo</p>
-          </div>
-        </div>
-
-        <div class="card-surface rounded-2xl p-6">
-          <h2 class="text-lg font-bold text-white mb-1">Cadastrar IRRF Antigo (Declaração de Anos Anteriores)</h2>
-          <p class="text-xs text-slate-400 mb-4">Guarde aqui o saldo de IRRF antigo para conferência e declaração</p>
-
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-950/60 border border-slate-800 rounded-xl p-4 mb-4">
-            <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Ano de Origem</label>
-              <input id="b3-irrf-old-year" type="number" min="2000" max="2030" value="2025" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Valor IRRF Antigo (R$)</label>
-              <input id="b3-irrf-old-amount" type="text" placeholder="Ex: 577,00" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Observação</label>
-              <input id="b3-irrf-old-obs" type="text" placeholder="Ex: IRRF Declaração anterior" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500" />
-            </div>
-            <div class="flex items-end">
-              <button onclick="addB3IrrfAntigo()" class="w-full px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition">
-                + Salvar IRRF Antigo
-              </button>
-            </div>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
-              <thead>
-                <tr class="border-b border-slate-800 bg-slate-900/80 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  <th class="py-2.5 px-4">Ano de Origem</th>
-                  <th class="py-2.5 px-4 text-right text-amber-400">Valor IRRF Antigo (R$)</th>
-                  <th class="py-2.5 px-4">Observação</th>
-                  <th class="py-2.5 px-4 text-center">Ações</th>
-                </tr>
-              </thead>
-              <tbody id="tbody-b3-irrf-antigo" class="divide-y divide-slate-800/70 text-xs"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+      <!-- Wrapper vazio mantido oculto apenas para compatibilidade -->
+      <div id="b3-submenu-irrf-antigo" class="hidden"></div>
     </section>
 
     <!-- ABA FOREX (MENUS SEPARADOS: RESULTADOS DE TRADE X DEPÓSITOS E RETIRADAS) -->
@@ -1138,13 +1088,13 @@
     }
 
     function applyB3Submenu(sub) {
-      activeB3Submenu = sub;
-      const isTrades = sub === "trades";
-      const isLosses = sub === "losses";
-      const isIrrfAntigo = sub === "irrf_antigo";
+      const normalized = sub === "irrf_antigo" ? "losses" : sub;
+      activeB3Submenu = normalized;
+      const isTrades = normalized === "trades";
+      const isLosses = normalized === "losses";
       document.getElementById("b3-submenu-trades").classList.toggle("hidden", !isTrades);
       document.getElementById("b3-submenu-losses").classList.toggle("hidden", !isLosses);
-      document.getElementById("b3-submenu-irrf-antigo").classList.toggle("hidden", !isIrrfAntigo);
+      document.getElementById("b3-submenu-irrf-antigo").classList.toggle("hidden", !isLosses);
 
       document.getElementById("b3-subtab-trades").className = isTrades
         ? "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white transition"
@@ -1152,10 +1102,6 @@
 
       document.getElementById("b3-subtab-losses").className = isLosses
         ? "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-600 text-white transition"
-        : "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition";
-
-      document.getElementById("b3-subtab-irrf-antigo").className = isIrrfAntigo
-        ? "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-slate-950 transition"
         : "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition";
     }
 
@@ -1313,24 +1259,24 @@
     }
 
     function formatBRL(value, includeSign = false) {
-      const absFormatted = Math.abs(value).toLocaleString("pt-BR", {
+      const num = Number(value) || 0;
+      const absFormatted = Math.abs(num).toLocaleString("pt-BR", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       });
-      if (includeSign) {
-        return `${value < 0 ? "-" : "+"}R$ ${absFormatted}`;
-      }
+      if (num < 0) return `-R$ ${absFormatted}`;
+      if (includeSign) return `+R$ ${absFormatted}`;
       return `R$ ${absFormatted}`;
     }
 
     function formatUSD(value, includeSign = false) {
-      const absFormatted = Math.abs(value).toLocaleString("en-US", {
+      const num = Number(value) || 0;
+      const absFormatted = Math.abs(num).toLocaleString("en-US", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       });
-      if (includeSign) {
-        return `${value < 0 ? "-" : "+"}$ ${absFormatted}`;
-      }
+      if (num < 0) return `-$ ${absFormatted}`;
+      if (includeSign) return `+$ ${absFormatted}`;
       return `$ ${absFormatted}`;
     }
 
@@ -2127,12 +2073,25 @@
             ? await parseExcelFile(file, market)
             : await parsePdfFile(file, market);
 
-          const existingIdx = state[market].findIndex(
-            (n) => n.nrNota === parsed.nrNota && n.dataPregao === parsed.dataPregao && parsed.nrNota !== file.name.replace(/\.(pdf|xlsx|xls|csv)$/i, "")
-          );
+          const normName = String(file.name || "").trim().toLowerCase();
+          const normNota = String(parsed.nrNota || "").trim().toLowerCase();
+          const normDate = String(parsed.dataPregao || "").trim();
+          const pLiq = Number(parsed.liquido || 0).toFixed(2);
+          const pIrrf = Number(parsed.irrfDayTrade || 0).toFixed(2);
+
+          const existingIdx = state[market].findIndex((n) => {
+            const nName = String(n.fileName || "").trim().toLowerCase();
+            const nNota = String(n.nrNota || "").trim().toLowerCase();
+            const nDate = String(n.dataPregao || "").trim();
+            const nLiq = Number(n.liquido || 0).toFixed(2);
+            const nIrrf = Number(n.irrfDayTrade || 0).toFixed(2);
+
+            if (normNota && nNota === normNota && normDate !== "--/--/----" && nDate === normDate) return true;
+            if (normName && nName === normName) return true;
+            if (normDate !== "--/--/----" && nDate === normDate && nLiq === pLiq && nIrrf === pIrrf) return true;
+            return false;
+          });
           if (existingIdx >= 0) {
-            parsed.id = state[market][existingIdx].id;
-            state[market][existingIdx] = parsed;
             updated++;
           } else {
             state[market].push(parsed);
@@ -2150,8 +2109,8 @@
         if (market === "forex") ensureAutoPtaxForDates();
         const parts = [];
         if (added > 0) parts.push(`${added} nova(s) adicionada(s)`);
-        if (updated > 0) parts.push(`${updated} existente(s) atualizada(s)`);
-        setStatus(market, `Sucesso: ${parts.join(" e ")} — cálculos atualizados.`);
+        if (updated > 0) parts.push(`${updated} nota(s) duplicada(s) ignorada(s)`);
+        setStatus(market, `Concluído: ${parts.join(" | ")}.`);
       }
 
       const inputEl = document.getElementById(`${market}-pdf-input`);
@@ -3047,25 +3006,23 @@
 
 
     function onB3LossTypeChange() {
-      const entryType = document.getElementById("b3-loss-type").value || "prejuizo";
-      const modWrap = document.getElementById("b3-loss-mod-wrap");
+      const selected = document.getElementById("b3-loss-type").value || "day_trade";
       const amountLabel = document.getElementById("b3-loss-amount-label");
       const amountInput = document.getElementById("b3-loss-amount");
-      if (entryType === "irrf_compensar") {
-        if (modWrap) modWrap.classList.add("hidden");
-        if (amountLabel) amountLabel.textContent = "IRRF a Compensar (R$)";
-        if (amountInput) amountInput.placeholder = "Ex: 45,80";
+      if (selected === "irrf_compensar") {
+        if (amountLabel) amountLabel.textContent = "IRRF (R$)";
+        if (amountInput) amountInput.placeholder = "Ex: 577,00";
       } else {
-        if (modWrap) modWrap.classList.remove("hidden");
-        if (amountLabel) amountLabel.textContent = "Valor do Prejuízo (R$)";
+        if (amountLabel) amountLabel.textContent = "Valor (R$)";
         if (amountInput) amountInput.placeholder = "Ex: 1200,00";
       }
     }
 
     function addB3Loss() {
-      const entryType = document.getElementById("b3-loss-type").value || "prejuizo";
+      const selected = document.getElementById("b3-loss-type").value || "day_trade";
+      const entryType = selected === "irrf_compensar" ? "irrf_compensar" : "prejuizo";
+      const mod = selected === "irrf_compensar" ? "irrf" : selected;
       const year = parseInt(document.getElementById("b3-loss-year").value, 10) || 2025;
-      const mod = entryType === "irrf_compensar" ? "irrf" : (document.getElementById("b3-loss-mod").value || "day_trade");
       const val = Math.abs(parseFlexibleSignedNumber(document.getElementById("b3-loss-amount").value));
       const obs = document.getElementById("b3-loss-obs").value.trim();
       if (val <= 0) {
@@ -3147,7 +3104,18 @@
       if (irrfCompTotalEl) irrfCompTotalEl.textContent = formatBRL(totalIrrfComp, false);
       const irrfCompHintEl = document.getElementById("b3-irrf-comp-hint");
       if (irrfCompHintEl) {
-        irrfCompHintEl.textContent = `Saldo separado na aba 3. IRRF Antigo (não altera com notas)`;
+        irrfCompHintEl.textContent = `Saldo histórico da declaração (não altera com notas)`;
+      }
+
+      const elIrrfAnoNotas = document.getElementById("b3-irrf-ano-notas");
+      if (elIrrfAnoNotas) {
+        elIrrfAnoNotas.textContent = formatBRL(totalIrrfB3, false);
+      }
+      const elIrrfAnoNotasHint = document.getElementById("b3-irrf-ano-notas-hint");
+      if (elIrrfAnoNotasHint) {
+        elIrrfAnoNotasHint.textContent = filteredB3.length > 0
+          ? `Soma retida em ${filteredB3.length} nota(s) | Usado no DARF: ${formatBRL(irrfNotasUsado, false)}`
+          : `Soma retida nas notas do período`;
       }
 
       document.getElementById("b3-loss-darf-est").textContent = formatBRL(darfEst, false);
@@ -3180,23 +3148,24 @@
 
     function renderB3IrrfAntigo() {
       const tb = document.getElementById("tbody-b3-irrf-antigo");
-      if (!tb) return;
       const items = state.b3Losses
         .filter((p) => p.entryType === "irrf_compensar")
         .sort((a, b) => a.year - b.year);
 
       const totalAntigo = items.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
-      if (items.length === 0) {
-        tb.innerHTML = '<tr><td colspan="4" class="py-5 px-4 text-center text-slate-400">Nenhum IRRF antigo cadastrado para declaração.</td></tr>';
-      } else {
-        tb.innerHTML = items.map((p) => `
-          <tr class="hover:bg-slate-900/50">
-            <td class="py-2.5 px-4 text-slate-200 font-semibold">${p.year}</td>
-            <td class="py-2.5 px-4 text-right font-bold text-amber-400 tabular-nums">${formatBRL(p.amount, false)}</td>
-            <td class="py-2.5 px-4 text-slate-400">${p.obs || "-"}</td>
-            <td class="py-2.5 px-4 text-center"><button onclick="removeB3IrrfAntigo('${p.id}')" class="text-rose-400 hover:underline">Excluir</button></td>
-          </tr>
-        `).join("");
+      if (tb) {
+        if (items.length === 0) {
+          tb.innerHTML = '<tr><td colspan="4" class="py-5 px-4 text-center text-slate-400">Nenhum IRRF antigo cadastrado para declaração.</td></tr>';
+        } else {
+          tb.innerHTML = items.map((p) => `
+            <tr class="hover:bg-slate-900/50">
+              <td class="py-2.5 px-4 text-slate-200 font-semibold">${p.year}</td>
+              <td class="py-2.5 px-4 text-right font-bold text-amber-400 tabular-nums">${formatBRL(p.amount, false)}</td>
+              <td class="py-2.5 px-4 text-slate-400">${p.obs || "-"}</td>
+              <td class="py-2.5 px-4 text-center"><button onclick="removeB3IrrfAntigo('${p.id}')" class="text-rose-400 hover:underline">Excluir</button></td>
+            </tr>
+          `).join("");
+        }
       }
 
       const filteredB3 = getFilteredNotes("b3", false);
