@@ -1,0 +1,3381 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora IR — Acompanhamento Anual (B3 & Forex)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    body {
+      background-color: #070b14;
+      color: #f1f5f9;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .card-surface {
+      background: linear-gradient(180deg, rgba(17, 24, 39, 0.96) 0%, rgba(11, 17, 30, 0.99) 100%);
+      border: 1px solid rgba(51, 65, 85, 0.6);
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body class="min-h-screen antialiased">
+  <div class="max-w-6xl mx-auto px-4 py-8">
+    <!-- Cabeçalho -->
+    <div class="flex flex-col gap-4 mb-6">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1 class="text-2xl font-bold tracking-tight text-white">Calculadora IR — Notas de Corretagem</h1>
+          <span id="cloud-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            ● Nuvem: Conectando Firebase...
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-losses-pin" onclick="openPinSettingsModal()" title="Definir ou alterar senha de 4 letras/números para Prejuízos a Compensar" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-amber-300 transition">
+            🔒 Senha Prejuízos (4)
+          </button>
+          <button onclick="exportBackupJSON()" title="Salvar cópia de segurança de todas as notas e cotações" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-emerald-400 transition">
+            Salvar Backup (.json)
+          </button>
+          <label for="restore-backup-input" title="Restaurar arquivo de backup .json" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 cursor-pointer transition">
+            Restaurar Backup
+            <input id="restore-backup-input" type="file" accept=".json,application/json" class="hidden" onchange="importBackupJSON(this.files)" />
+          </label>
+          <button onclick="exportCSV()" title="Exportar tabela atual para Excel/CSV" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-blue-400 transition">
+            Exportar CSV
+          </button>
+        </div>
+      </div>
+
+      <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button id="tab-b3" onclick="switchTab('b3')" class="w-full py-4 px-6 rounded-2xl text-xl sm:text-2xl font-extrabold tracking-wide bg-blue-600 text-white border border-blue-400/40 shadow-lg shadow-blue-950/50 transition cursor-pointer">
+          Mercado B3
+        </button>
+        <button id="tab-forex" onclick="switchTab('forex')" class="w-full py-4 px-6 rounded-2xl text-xl sm:text-2xl font-extrabold tracking-wide bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition cursor-pointer">
+          Mercado Forex
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra de Filtro por Mês / Ano (Independente por Mercado) -->
+    <div class="card-surface rounded-2xl p-4 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <span id="filter-market-label" class="text-xs font-bold uppercase tracking-wider text-blue-400">Período de Apuração (Mercado B3):</span>
+        <select id="filter-year" onchange="onPeriodFilterChange()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-sm font-semibold text-white focus:outline-none focus:border-blue-500">
+          <option value="ALL">Todos os anos</option>
+        </select>
+        <select id="filter-month" onchange="onPeriodFilterChange()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-sm font-semibold text-white focus:outline-none focus:border-blue-500">
+          <option value="ALL">Todos os meses (Acumulado Ano)</option>
+          <option value="01">01 — Janeiro</option>
+          <option value="02">02 — Fevereiro</option>
+          <option value="03">03 — Março</option>
+          <option value="04">04 — Abril</option>
+          <option value="05">05 — Maio</option>
+          <option value="06">06 — Junho</option>
+          <option value="07">07 — Julho</option>
+          <option value="08">08 — Agosto</option>
+          <option value="09">09 — Setembro</option>
+          <option value="10">10 — Outubro</option>
+          <option value="11">11 — Novembro</option>
+          <option value="12">12 — Dezembro</option>
+        </select>
+      </div>
+      <div id="period-summary-badge" class="text-xs text-slate-400">
+        Exibindo todas as notas cadastradas
+      </div>
+    </div>
+
+    <!-- ABA B3 -->
+    <section id="panel-b3" class="space-y-6">
+      <!-- Seletor de Menus do Mercado B3 -->
+      <div class="card-surface rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-400">Menus do Mercado B3</span>
+          <p class="text-xs text-slate-400 mt-0.5">Escolha entre <strong>Notas de Corretagem</strong> ou <strong>Prejuízos a Compensar</strong></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="b3-subtab-trades" onclick="switchB3Submenu('trades')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white transition">
+            1. Operações / Notas
+          </button>
+          <button id="b3-subtab-losses" onclick="switchB3Submenu('losses')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition">
+            2. Prejuízos a Compensar
+          </button>
+          <button id="b3-subtab-irrf-antigo" onclick="switchB3Submenu('irrf_antigo')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition">
+            3. IRRF Antigo (Declaração)
+          </button>
+        </div>
+      </div>
+
+      <div id="b3-submenu-trades" class="space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="card-surface rounded-2xl p-6 border-blue-500/30">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-400">● Total líquido da nota (Período)</span>
+            <button onclick="copyValue('b3-total-liquido', this)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition">
+              Copiar
+            </button>
+          </div>
+          <div id="b3-total-liquido" class="text-3xl sm:text-4xl font-extrabold text-emerald-400 mt-3 tabular-nums">+R$ 0,00</div>
+          <p class="text-xs text-slate-400 mt-2">Soma dos créditos (C) menos débitos (D) da última folha no período filtrado</p>
+        </div>
+
+        <div class="card-surface rounded-2xl p-6 border-amber-500/30">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-400">● IRRF Day Trade (Projeção) (Período)</span>
+            <button onclick="copyValue('b3-total-irrf', this)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition">
+              Copiar
+            </button>
+          </div>
+          <div id="b3-total-irrf" class="text-3xl sm:text-4xl font-extrabold text-amber-400 mt-3 tabular-nums">R$ 0,00</div>
+          <p class="text-xs text-slate-400 mt-2">Soma exata do IRRF Day Trade (Projeção) retido na fonte no período filtrado</p>
+        </div>
+
+        <div class="card-surface rounded-2xl p-6 border-emerald-500/30">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">● Imposto / DARF Day Trade (20%)</span>
+            <button onclick="copyValue('b3-total-darf', this)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition">
+              Copiar
+            </button>
+          </div>
+          <div id="b3-total-darf" class="text-3xl sm:text-4xl font-extrabold text-emerald-400 mt-3 tabular-nums">R$ 0,00</div>
+          <p id="b3-total-darf-hint" class="text-xs text-slate-400 mt-2">20% sobre (Lucro Líquido − Prejuízo Anterior) − IRRF retido</p>
+        </div>
+      </div>
+
+      <div class="card-surface rounded-2xl p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-white">Enviar Notas de Corretagem B3 (PDF)</h2>
+            <p class="text-xs text-slate-400">Sem limite de arquivos: lê apenas a última folha de cada nota e detecta duplicadas automaticamente</p>
+          </div>
+          <div class="flex items-center gap-4 text-xs">
+            <button onclick="loadExampleNotes()" class="text-blue-400 hover:text-blue-300 underline font-medium">Testar exemplo (2 notas)</button>
+            <button onclick="clearNotes('b3')" class="text-rose-400 hover:text-rose-300 font-medium">Limpar tudo</button>
+          </div>
+        </div>
+
+        <label id="drop-b3" for="b3-pdf-input" class="flex flex-col items-center justify-center border-2 border-dashed border-slate-700 hover:border-blue-500/70 bg-slate-950/50 rounded-2xl p-8 cursor-pointer transition text-center">
+          <div class="w-12 h-12 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400 text-sm font-bold mb-3">PDF</div>
+          <span class="text-sm font-semibold text-white">Arraste e solte seus arquivos PDF aqui ou clique para selecionar</span>
+          <span class="text-xs text-slate-400 mt-1">Aceita múltiplos arquivos PDF de notas de corretagem (1 ou várias páginas por nota)</span>
+          <input id="b3-pdf-input" type="file" accept=".pdf,application/pdf" multiple class="hidden" onchange="handleFiles(this.files, 'b3')" />
+        </label>
+
+        <div id="status-b3" class="mt-3 text-xs text-slate-300 hidden"></div>
+      </div>
+
+      <div class="card-surface rounded-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-white">Notas Importadas (Resumo para Declaração)</h3>
+            <p class="text-xs text-slate-400">Clique sobre qualquer número para editar com 1 clique se necessário</p>
+          </div>
+          <span id="badge-count-b3" class="px-2.5 py-1 rounded-full bg-slate-800 text-xs font-semibold text-slate-300">0 nota(s)</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-900/80 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <th class="py-3.5 px-4">Data Pregão</th>
+                <th class="py-3.5 px-4">Nr. Nota / Folha</th>
+                <th class="py-3.5 px-4 text-right text-blue-400">Total líquido da nota (C/D)</th>
+                <th class="py-3.5 px-4 text-right text-amber-400">IRRF Day Trade (Projeção)</th>
+                <th class="py-3.5 px-4 text-center">Conferência</th>
+                <th class="py-3.5 px-4 text-center">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-b3" class="divide-y divide-slate-800/70 text-sm"></tbody>
+            <tfoot id="tfoot-b3" class="border-t-2 border-slate-700 bg-slate-900/90 font-bold text-sm hidden">
+              <tr>
+                <td colspan="2" id="tfoot-label-b3" class="py-3.5 px-4 text-slate-200 uppercase text-xs tracking-wider">Total consolidado</td>
+                <td id="tfoot-liquido-b3" class="py-3.5 px-4 text-right text-emerald-400 tabular-nums">+R$ 0,00</td>
+                <td id="tfoot-irrf-b3" class="py-3.5 px-4 text-right text-amber-400 tabular-nums">R$ 0,00</td>
+                <td class="py-3.5 px-4 text-center text-xs text-slate-400">Pronto para IRPF</td>
+                <td class="py-3.5 px-4"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div id="empty-b3" class="py-10 text-center text-sm text-slate-400">
+          Nenhuma nota de corretagem B3 encontrada para este período.
+        </div>
+      </div>
+      </div>
+
+      <!-- SUBMENU 2 B3: PREJUÍZOS A COMPENSAR -->
+      <div id="b3-submenu-losses" class="space-y-6 hidden">
+        <div class="card-surface rounded-2xl p-4 border-rose-500/30 text-xs text-slate-300">
+          <strong class="text-rose-400">Regra B3:</strong> Prejuízos acumulados de <strong>anos anteriores</strong> só compensam lucros da <strong>mesma modalidade</strong> (Day Trade abate Day Trade; Swing Trade abate Swing Trade). Você também pode cadastrar o <strong>IRRF a Compensar</strong> da declaração para abater do imposto/DARF devido. Nunca misturar com o Mercado Forex.
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="card-surface rounded-2xl p-5 border-rose-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-rose-400">● Saldo a Compensar — Day Trade</span>
+            <div id="b3-loss-total-dt" class="text-2xl sm:text-3xl font-extrabold text-rose-400 mt-2 tabular-nums">R$ 0,00</div>
+            <p id="b3-loss-dt-hint" class="text-xs text-slate-400 mt-1.5">Inicial: R$ 0,00 | Abatido pelos ganhos: R$ 0,00</p>
+          </div>
+          <div class="card-surface rounded-2xl p-5 border-rose-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-rose-400">● Saldo a Compensar — Swing Trade</span>
+            <div id="b3-loss-total-st" class="text-2xl sm:text-3xl font-extrabold text-rose-400 mt-2 tabular-nums">R$ 0,00</div>
+            <p class="text-xs text-slate-400 mt-1.5">Saldo de anos anteriores para abater Swing Trade (15%)</p>
+          </div>
+          <div class="card-surface rounded-2xl p-5 border-amber-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-400">● IRRF a Compensar (Declaração)</span>
+            <div id="b3-irrf-comp-total" class="text-2xl sm:text-3xl font-extrabold text-amber-400 mt-2 tabular-nums">R$ 0,00</div>
+            <p id="b3-irrf-comp-hint" class="text-xs text-slate-400 mt-1.5">Saldo inicial: R$ 0,00 | Utilizado no DARF: R$ 0,00</p>
+          </div>
+          <div class="card-surface rounded-2xl p-5 border-blue-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-400">● DARF Estimado (Após Compensação)</span>
+            <div id="b3-loss-darf-est" class="text-2xl sm:text-3xl font-extrabold text-blue-400 mt-2 tabular-nums">R$ 0,00</div>
+            <p id="b3-loss-darf-hint" class="text-xs text-slate-400 mt-1.5">Já descontando prejuízos, IRRF notas e IRRF a compensar</p>
+          </div>
+        </div>
+
+        <div class="card-surface rounded-2xl p-6">
+          <h2 class="text-lg font-bold text-white mb-1">Cadastrar Prejuízo ou IRRF a Compensar — Mercado B3</h2>
+          <p class="text-xs text-slate-400 mb-4">Escolha se deseja cadastrar um <strong>Prejuízo de Anos Anteriores</strong> ou o <strong>IRRF a Compensar</strong> da declaração</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-6 gap-3 bg-slate-950/60 border border-slate-800 rounded-xl p-4 mb-4">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Tipo</label>
+              <select id="b3-loss-type" onchange="onB3LossTypeChange()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+                <option value="prejuizo">Prejuízo a Compensar</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Ano de Origem</label>
+              <input id="b3-loss-year" type="number" min="2000" max="2030" value="2025" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <div id="b3-loss-mod-wrap">
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Modalidade</label>
+              <select id="b3-loss-mod" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+                <option value="day_trade">Day Trade</option>
+                <option value="swing_trade">Swing Trade / Comum</option>
+              </select>
+            </div>
+            <div>
+              <label id="b3-loss-amount-label" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Valor (R$)</label>
+              <input id="b3-loss-amount" type="text" placeholder="Ex: 1200,00" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Observação</label>
+              <input id="b3-loss-obs" type="text" placeholder="Ex: Saldo IRPF 2025" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <div class="flex items-end">
+              <button onclick="addB3Loss()" class="w-full px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">
+                + Salvar
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 bg-slate-900/80 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <th class="py-2.5 px-4">Ano de Origem</th>
+                  <th class="py-2.5 px-4">Tipo / Modalidade</th>
+                  <th class="py-2.5 px-4 text-right text-amber-400">Valor (R$)</th>
+                  <th class="py-2.5 px-4">Observação</th>
+                  <th class="py-2.5 px-4 text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-b3-losses" class="divide-y divide-slate-800/70 text-xs"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBMENU 3 B3: IRRF ANTIGO (DECLARAÇÃO) & IRRF DO ANO -->
+      <div id="b3-submenu-irrf-antigo" class="space-y-6 hidden">
+        <div class="card-surface rounded-2xl p-4 border-amber-500/30 text-xs text-slate-300">
+          <strong class="text-amber-400">Separação IRRF:</strong> O <strong>IRRF Antigo (Declaração)</strong> fica guardado nesta aba separada e <strong>não é alterado</strong> automaticamente quando você lança notas de ganho dentro do prejuízo a compensar. O <strong>IRRF do Ano (Notas)</strong> soma o 1% retido nas notas lançadas no período.
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="card-surface rounded-2xl p-5 border-amber-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-400">● IRRF Antigo (Declaração)</span>
+            <div id="b3-irrf-antigo-total" class="text-2xl sm:text-3xl font-extrabold text-amber-400 mt-2 tabular-nums">R$ 0,00</div>
+            <p class="text-xs text-slate-400 mt-1.5">Saldo histórico separado (não mexe com notas novas)</p>
+          </div>
+          <div class="card-surface rounded-2xl p-5 border-blue-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-400">● IRRF do Ano (Notas Lançadas)</span>
+            <div id="b3-irrf-ano-notas" class="text-2xl sm:text-3xl font-extrabold text-blue-400 mt-2 tabular-nums">R$ 0,00</div>
+            <p id="b3-irrf-ano-notas-hint" class="text-xs text-slate-400 mt-1.5">Soma do IRRF retido nas notas do período filtrado</p>
+          </div>
+          <div class="card-surface rounded-2xl p-5 border-emerald-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">● IRRF Usado no DARF (Período)</span>
+            <div id="b3-irrf-usado-darf" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-2 tabular-nums">R$ 0,00</div>
+            <p class="text-xs text-slate-400 mt-1.5">Só abate quando sobra lucro após prejuízo</p>
+          </div>
+        </div>
+
+        <div class="card-surface rounded-2xl p-6">
+          <h2 class="text-lg font-bold text-white mb-1">Cadastrar IRRF Antigo (Declaração de Anos Anteriores)</h2>
+          <p class="text-xs text-slate-400 mb-4">Guarde aqui o saldo de IRRF antigo para conferência e declaração</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-950/60 border border-slate-800 rounded-xl p-4 mb-4">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Ano de Origem</label>
+              <input id="b3-irrf-old-year" type="number" min="2000" max="2030" value="2025" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Valor IRRF Antigo (R$)</label>
+              <input id="b3-irrf-old-amount" type="text" placeholder="Ex: 577,00" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Observação</label>
+              <input id="b3-irrf-old-obs" type="text" placeholder="Ex: IRRF Declaração anterior" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500" />
+            </div>
+            <div class="flex items-end">
+              <button onclick="addB3IrrfAntigo()" class="w-full px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition">
+                + Salvar IRRF Antigo
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 bg-slate-900/80 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <th class="py-2.5 px-4">Ano de Origem</th>
+                  <th class="py-2.5 px-4 text-right text-amber-400">Valor IRRF Antigo (R$)</th>
+                  <th class="py-2.5 px-4">Observação</th>
+                  <th class="py-2.5 px-4 text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-b3-irrf-antigo" class="divide-y divide-slate-800/70 text-xs"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA FOREX (MENUS SEPARADOS: RESULTADOS DE TRADE X DEPÓSITOS E RETIRADAS) -->
+    <section id="panel-forex" class="space-y-6 hidden">
+      <!-- Seletor de Menus do Forex -->
+      <div class="card-surface rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Menus do Mercado Forex</span>
+          <p class="text-xs text-slate-400 mt-0.5">Escolha entre <strong>Resultados de Trade</strong> ou <strong>Depósitos e Retiradas</strong></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="fx-subtab-trades" onclick="switchForexSubmenu('trades')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 text-white transition">
+            1. Resultados de Trade
+          </button>
+          <button id="fx-subtab-flows" onclick="switchForexSubmenu('flows')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition">
+            2. Depósitos e Retiradas
+          </button>
+          <button id="fx-subtab-losses" onclick="switchForexSubmenu('losses')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition">
+            3. Prejuízos a Compensar
+          </button>
+        </div>
+      </div>
+
+      <!-- SUBMENU 1: RESULTADOS DE TRADE -->
+      <div id="fx-submenu-trades" class="space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div class="card-surface rounded-2xl p-5 border-violet-500/40">
+            <span class="text-xs font-bold uppercase tracking-wider text-violet-300">● CAPITAL</span>
+            <div id="forex-capital-trades" class="text-2xl sm:text-3xl font-extrabold text-violet-300 mt-2 tabular-nums">$ 0.00</div>
+            <p id="forex-capital-trades-hint" class="text-xs text-slate-400 mt-1.5">Saldo na corretora + notas lançadas</p>
+          </div>
+
+          <div class="card-surface rounded-2xl p-5 border-emerald-500/30">
+            <span id="forex-card-label" class="text-xs font-bold uppercase tracking-wider text-emerald-400">● Lucro / Prejuízo Consolidado (Período)</span>
+            <div id="forex-total-liquido" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-2 tabular-nums">+0,00</div>
+            <p id="forex-total-brl-hint" class="text-xs text-slate-400 mt-1.5">Convertido pela PTAX de venda de fechamento do dia: +R$ 0,00</p>
+          </div>
+
+          <div class="card-surface rounded-2xl p-5 border-cyan-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">● Resultado em Reais (PTAX Fechamento)</span>
+            <div id="forex-total-brl-card" class="text-2xl sm:text-3xl font-extrabold text-cyan-400 mt-2 tabular-nums">+R$ 0,00</div>
+            <p class="text-xs text-slate-400 mt-1.5">Soma convertida na data de liquidação de cada trade</p>
+          </div>
+
+          <div class="card-surface rounded-2xl p-5 border-amber-500/30">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-amber-400">● Referência PTAX (USD/BRL)</span>
+              <button onclick="copyValue('forex-total-brl-card', this)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition">
+                Copiar R$
+              </button>
+            </div>
+            <div id="forex-active-usd-rate" class="text-2xl sm:text-3xl font-extrabold text-amber-400 mt-2 tabular-nums">Buscando...</div>
+            <p id="forex-active-usd-rate-hint" class="text-xs text-slate-400 mt-1.5">Cotação do dia (PTAX BCB)</p>
+          </div>
+
+          <div class="card-surface rounded-2xl p-5 border-rose-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-rose-400">● Imposto Exterior (15%)</span>
+            <div id="forex-total-tax-15" class="text-2xl sm:text-3xl font-extrabold text-rose-400 mt-2 tabular-nums">R$ 0,00</div>
+            <p id="forex-total-tax-15-hint" class="text-xs text-slate-400 mt-1.5">Lei 14.754/2023 (Anual)</p>
+          </div>
+        </div>
+
+        <!-- Área de Upload Forex (PDF ou Excel) -->
+        <div class="card-surface rounded-2xl p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-lg font-bold text-white">Enviar Notas / Relatórios de Trade Forex (PDF ou Excel)</h2>
+              <p class="text-xs text-slate-400">Lê arquivos <strong>PDF</strong> ou <strong>Excel (.xlsx, .xls, .csv)</strong>, aplica a PTAX do dia e acumula o Lucro / Prejuízo</p>
+            </div>
+            <div class="flex items-center gap-4 text-xs">
+              <button onclick="loadExampleForex()" class="text-blue-400 hover:text-blue-300 underline font-medium">Testar exemplo Forex</button>
+              <button onclick="clearNotes('forex')" class="text-rose-400 hover:text-rose-300 font-medium">Limpar tudo</button>
+            </div>
+          </div>
+
+          <label id="drop-forex" for="forex-pdf-input" class="flex flex-col items-center justify-center border-2 border-dashed border-slate-700 hover:border-emerald-500/70 bg-slate-950/50 rounded-2xl p-8 cursor-pointer transition text-center">
+            <div class="flex items-center gap-2 mb-3">
+              <span class="px-3 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold">PDF</span>
+              <span class="px-3 py-1 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-400 text-xs font-bold">EXCEL (.XLSX / .XLS)</span>
+            </div>
+            <span class="text-sm font-semibold text-white">Arraste e solte seus arquivos PDF ou Excel aqui ou clique para selecionar</span>
+            <span class="text-xs text-slate-400 mt-1">Aceita múltiplos arquivos — lê automaticamente relatórios/planilhas de trade e contabiliza</span>
+            <input id="forex-pdf-input" type="file" accept=".pdf,application/pdf,.xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" multiple class="hidden" onchange="handleFiles(this.files, 'forex')" />
+          </label>
+
+          <div id="status-forex" class="mt-3 text-xs text-slate-300 hidden"></div>
+        </div>
+
+        <!-- Tabela Resultados de Trade -->
+        <div class="card-surface rounded-2xl overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-white">Resultados de Trade Lançados (Lucro / Prejuízo + PTAX do Dia)</h3>
+              <p class="text-xs text-slate-400">Clique no valor da nota para editar com 1 clique se necessário</p>
+            </div>
+            <span id="badge-count-forex" class="px-2.5 py-1 rounded-full bg-slate-800 text-xs font-semibold text-slate-300">0 nota(s)</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 bg-slate-900/80 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <th class="py-3.5 px-4">Data Liquidação</th>
+                  <th class="py-3.5 px-4">Nota / Arquivo</th>
+                  <th class="py-3.5 px-4 text-right text-emerald-400">Lucro / Prejuízo</th>
+                  <th class="py-3.5 px-4 text-right text-amber-400">PTAX do Dia</th>
+                  <th class="py-3.5 px-4 text-right text-cyan-400">Resultado em R$</th>
+                  <th class="py-3.5 px-4 text-right text-blue-400">Acumulado Progressivo</th>
+                  <th class="py-3.5 px-4 text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-forex" class="divide-y divide-slate-800/70 text-sm"></tbody>
+              <tfoot id="tfoot-forex" class="border-t-2 border-slate-700 bg-slate-900/90 font-bold text-sm hidden">
+                <tr>
+                  <td colspan="2" id="tfoot-label-forex" class="py-3.5 px-4 text-slate-200 uppercase text-xs tracking-wider">Resultado final acumulado</td>
+                  <td id="tfoot-liquido-forex" class="py-3.5 px-4 text-right text-emerald-400 tabular-nums">+0,00</td>
+                  <td class="py-3.5 px-4 text-right text-xs text-slate-400">PTAX Dia</td>
+                  <td id="tfoot-brl-forex" class="py-3.5 px-4 text-right text-cyan-400 tabular-nums">+R$ 0,00</td>
+                  <td id="tfoot-acumulado-forex" class="py-3.5 px-4 text-right text-blue-400 tabular-nums">+0,00</td>
+                  <td class="py-3.5 px-4"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <div id="empty-forex" class="py-10 text-center text-sm text-slate-400">
+            Nenhum resultado de trade lançado neste período.
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBMENU 2: DEPÓSITOS E RETIRADAS -->
+      <div id="fx-submenu-flows" class="space-y-6 hidden">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="card-surface rounded-2xl p-5 border-violet-500/40">
+            <span class="text-xs font-bold uppercase tracking-wider text-violet-300">● CAPITAL</span>
+            <div id="forex-capital-flows" class="text-2xl sm:text-3xl font-extrabold text-violet-300 mt-2 tabular-nums">$ 0.00</div>
+            <p id="forex-capital-flows-hint" class="text-xs text-slate-400 mt-1.5">Depósitos - Retiradas + Trades</p>
+          </div>
+
+          <div class="card-surface rounded-2xl p-5 border-blue-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-blue-400">● Total Depositado (Período)</span>
+            <div id="forex-total-depositado-usd" class="text-2xl sm:text-3xl font-extrabold text-blue-400 mt-2 tabular-nums">$ 0,00</div>
+            <p id="forex-total-depositado-brl" class="text-xs text-slate-400 mt-1.5">Convertido na PTAX de fechamento do dia: R$ 0,00</p>
+          </div>
+
+          <div class="card-surface rounded-2xl p-5 border-rose-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-rose-400">● Total Retirado / Saques (Período)</span>
+            <div id="forex-total-retirado-usd" class="text-2xl sm:text-3xl font-extrabold text-rose-400 mt-2 tabular-nums">$ 0,00</div>
+            <p id="forex-total-retirado-brl" class="text-xs text-slate-400 mt-1.5">Convertido na PTAX de fechamento do dia: R$ 0,00</p>
+          </div>
+
+          <div class="card-surface rounded-2xl p-5 border-emerald-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">● Variação Cambial em Retiradas</span>
+            <div id="forex-var-cambial-flows" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-2 tabular-nums">+R$ 0,00</div>
+            <p id="forex-var-cambial-flows-hint" class="text-xs text-slate-400 mt-1.5">Saldo líquido USD: $ 0,00 | R$: R$ 0,00</p>
+          </div>
+        </div>
+
+        <div class="card-surface rounded-2xl p-6 border-blue-500/20">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-lg font-bold text-white">Registrar Depósito ou Retirada na Corretora Forex</h2>
+              <p class="text-xs text-slate-400">Calcula automaticamente o valor em R$ e a variação cambial na retirada (ex.: 200 USD a 5,1853 e retirada de 100 USD a 5,3484)</p>
+            </div>
+            <button onclick="loadExampleDeposits()" class="text-xs text-blue-400 hover:text-blue-300 underline font-medium self-start sm:self-auto">
+              Testar exemplo (200 USD @ 5,1853 / Retira 100 @ 5,3484)
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-5 gap-3 bg-slate-950/60 border border-slate-800 rounded-xl p-4 mb-4">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Tipo</label>
+              <select id="fx-flow-type" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+                <option value="DEPOSITO">Depósito (+)</option>
+                <option value="RETIRADA">Retirada (-)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Data</label>
+              <input id="fx-dep-date" type="date" value="2026-07-31" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Valor (USD ou R$)</label>
+              <input id="fx-dep-amount" type="text" placeholder="Ex: 200,00" value="200,00" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Moeda</label>
+              <select id="fx-dep-currency" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+                <option value="USD">Dólar (USD $)</option>
+                <option value="BRL">Real (R$)</option>
+              </select>
+            </div>
+            <div class="flex items-end">
+              <button onclick="addForexDeposit()" class="w-full px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">
+                + Registrar
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 bg-slate-900/80 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <th class="py-2.5 px-4">Data</th>
+                  <th class="py-2.5 px-4">Tipo</th>
+                  <th class="py-2.5 px-4 text-right text-blue-400">Valor (USD)</th>
+                  <th class="py-2.5 px-4 text-right text-amber-400">PTAX do Dia</th>
+                  <th class="py-2.5 px-4 text-right text-emerald-400">Valor em Reais (R$)</th>
+                  <th class="py-2.5 px-4 text-right text-cyan-400">Variação Cambial</th>
+                  <th class="py-2.5 px-4 text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-fx-deposits" class="divide-y divide-slate-800/70 text-xs"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Relatório Anual de Encerramento (31 de Dezembro) para Declaração de IR -->
+        <div class="card-surface rounded-2xl p-6 border-amber-500/30">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Encerramento Anual — 31 de Dezembro</span>
+              <h2 class="text-lg font-bold text-white mt-0.5">Relatório Consolidado para Declaração de Imposto (<span id="closure-year-label">2026</span>)</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Resumo do que foi depositado, retirado, variação cambial realizada e posição final em 31/12</p>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold self-start sm:self-auto">
+              Base 31/12
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4">
+              <span class="text-slate-400 font-semibold block">Total Depositado no Ano</span>
+              <strong id="closure-dep-summary" class="text-sm font-extrabold text-blue-400 mt-1 block tabular-nums">$ 0,00 (R$ 0,00)</strong>
+            </div>
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4">
+              <span class="text-slate-400 font-semibold block">Total Retirado no Ano</span>
+              <strong id="closure-ret-summary" class="text-sm font-extrabold text-rose-400 mt-1 block tabular-nums">$ 0,00 (R$ 0,00)</strong>
+            </div>
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4">
+              <span class="text-slate-400 font-semibold block">Variação Cambial em Retiradas</span>
+              <strong id="closure-var-realizada" class="text-base font-extrabold text-emerald-400 mt-1 block tabular-nums">+R$ 0,00</strong>
+            </div>
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4">
+              <span class="text-slate-400 font-semibold block">Resultado de Trades no Ano</span>
+              <strong id="closure-trade-summary" class="text-sm font-extrabold text-emerald-400 mt-1 block tabular-nums">+0,00 (+R$ 0,00)</strong>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs mt-4">
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4">
+              <span class="text-slate-400 font-semibold block">PTAX Fechamento 31/12</span>
+              <strong id="closure-dec31-rate" class="text-sm font-extrabold text-amber-400 mt-1 block tabular-nums">Pendente 31/12</strong>
+            </div>
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4">
+              <span class="text-slate-400 font-semibold block">Saldo Final em 31/12 (USD)</span>
+              <strong id="closure-final-usd" class="text-sm font-extrabold text-white mt-1 block tabular-nums">+0,00</strong>
+            </div>
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4">
+              <span class="text-slate-400 font-semibold block">Saldo Final em 31/12 (R$)</span>
+              <strong id="closure-final-brl" class="text-sm font-extrabold text-cyan-400 mt-1 block tabular-nums">+R$ 0,00</strong>
+            </div>
+            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4">
+              <span class="text-slate-400 font-semibold block">Variação Cambial em 31/12</span>
+              <strong id="closure-var-dec31" class="text-base font-extrabold text-cyan-400 mt-1 block tabular-nums">+R$ 0,00</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBMENU 3 FOREX: PREJUÍZOS A COMPENSAR -->
+      <div id="fx-submenu-losses" class="space-y-6 hidden">
+        <div class="card-surface rounded-2xl p-4 border-rose-500/30 text-xs text-slate-300">
+          <strong class="text-rose-400">Regra Exterior (Forex — Lei nº 14.754/2023):</strong> Prejuízos acumulados de <strong>anos anteriores</strong> em aplicações financeiras no exterior compensam apenas lucros no exterior (15% anual). Nunca misturar com a B3.
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="card-surface rounded-2xl p-5 border-rose-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-rose-400">● Saldo a Compensar (Exterior)</span>
+            <div id="fx-loss-total" class="text-2xl sm:text-3xl font-extrabold text-rose-400 mt-2 tabular-nums">R$ 0,00</div>
+            <p id="fx-loss-hint" class="text-xs text-slate-400 mt-1.5">Inicial: R$ 0,00 | Abatido pelos ganhos: R$ 0,00</p>
+          </div>
+          <div class="card-surface rounded-2xl p-5 border-cyan-500/30">
+            <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">● Imposto Anual Estimado (15%)</span>
+            <div id="fx-loss-tax-est" class="text-2xl sm:text-3xl font-extrabold text-cyan-400 mt-2 tabular-nums">R$ 0,00</div>
+            <p id="fx-loss-tax-hint" class="text-xs text-slate-400 mt-1.5">Sobre Resultados de Trade (R$) − Prejuízos Anteriores</p>
+          </div>
+        </div>
+
+        <div class="card-surface rounded-2xl p-6">
+          <h2 class="text-lg font-bold text-white mb-1">Cadastrar Prejuízo de Anos Anteriores — Mercado Forex</h2>
+          <p class="text-xs text-slate-400 mb-4">Registre as perdas líquidas acumuladas em anos anteriores no exterior</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-950/60 border border-slate-800 rounded-xl p-4 mb-4">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Ano de Origem</label>
+              <input id="fx-loss-year" type="number" min="2024" max="2030" value="2025" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Valor do Prejuízo (R$)</label>
+              <input id="fx-loss-amount" type="text" placeholder="Ex: 800,00" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Observação</label>
+              <input id="fx-loss-obs" type="text" placeholder="Ex: Perda líquida exterior 2025" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
+            </div>
+            <div class="flex items-end">
+              <button onclick="addFxLoss()" class="w-full px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+                + Salvar
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 bg-slate-900/80 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <th class="py-2.5 px-4">Ano de Origem</th>
+                  <th class="py-2.5 px-4 text-right text-rose-400">Valor (R$)</th>
+                  <th class="py-2.5 px-4">Observação</th>
+                  <th class="py-2.5 px-4 text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-fx-losses" class="divide-y divide-slate-800/70 text-xs"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Aviso Discreto de Regras Tributárias (Referência Geral) -->
+    <div class="mt-8 pt-4 border-t border-slate-800/80 text-[11px] leading-relaxed text-slate-400">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <span>
+          <strong class="text-slate-300">Referência de apuração (Pessoa Física — Brasil):</strong>
+          B3 Day Trade: <strong class="text-slate-200">20%</strong> mensal via DARF 6015 (deduzindo prejuízo anterior de Day Trade e IRRF retido).
+          Forex / Exterior (Lei nº 14.754/2023): <strong class="text-slate-200">15%</strong> anual sobre o rendimento líquido apurado em reais (sem compensação cruzada com a B3).
+          DARF inferior a <strong class="text-slate-200">R$ 10,00</strong> não é emitido isoladamente e acumula até atingir o mínimo.
+        </span>
+        <span class="text-slate-500 shrink-0">Caráter informativo / conferência pessoal</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Modal de Senha (4 letras ou números) para Prejuízos a Compensar -->
+  <div id="pin-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h3 id="pin-modal-title" class="text-base font-bold text-white">🔒 Senha de Acesso — Prejuízos a Compensar</h3>
+        <button onclick="closePinModal()" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">Fechar ✕</button>
+      </div>
+      <p id="pin-modal-desc" class="text-xs text-slate-400 mb-4">
+        Digite sua senha de <strong class="text-slate-200">4 caracteres</strong> (letras ou números).
+      </p>
+
+      <form id="pin-modal-form" onsubmit="submitPinModal(event)" class="space-y-4">
+        <div id="pin-current-wrap" class="hidden">
+          <label class="block text-[11px] font-bold uppercase text-amber-300 mb-1">Senha Atual (4 letras ou números)</label>
+          <input
+            id="pin-current-input"
+            type="password"
+            maxlength="4"
+            autocomplete="off"
+            placeholder="Digite a senha atual"
+            class="w-full bg-slate-950 border border-amber-500/50 rounded-xl px-4 py-3 text-center text-lg font-extrabold tracking-[0.4em] text-white uppercase focus:outline-none focus:border-amber-400"
+          />
+        </div>
+
+        <div id="pin-new-wrap">
+          <label id="pin-code-label" class="block text-[11px] font-bold uppercase text-slate-400 mb-1">Senha (4 letras ou números)</label>
+          <input
+            id="pin-code-input"
+            type="password"
+            maxlength="4"
+            autocomplete="off"
+            placeholder="Ex: A1B2 ou 1234"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-center text-lg font-extrabold tracking-[0.4em] text-white uppercase focus:outline-none focus:border-amber-400"
+          />
+        </div>
+
+        <p id="pin-modal-error" class="text-xs text-rose-400 mt-1 hidden"></p>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button type="button" id="pin-remove-btn" onclick="removeLossesPin()" class="hidden px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-bold text-rose-300 transition">
+            Remover Senha
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closePinModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition">
+              Cancelar
+            </button>
+            <button type="submit" id="pin-submit-btn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition">
+              Confirmar
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de Diagnóstico / Conferência da Última Folha -->
+  <div id="debug-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="debug-title" class="text-base font-bold text-white">Conferência do Texto Extraído</h3>
+        <button onclick="closeDebugModal()" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">Fechar ✕</button>
+      </div>
+      <p class="text-xs text-slate-400 mb-3">Trecho extraído da última folha usado na leitura:</p>
+      <pre id="debug-content" class="bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-200 overflow-auto max-h-80 whitespace-pre-wrap font-mono"></pre>
+    </div>
+  </div>
+
+  <script type="module">
+
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import { getAnalytics, isSupported as isAnalyticsSupported } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-analytics.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      getDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAo7jm83JNaZgrzcy2k8gfACHjw75KZGUk",
+      authDomain: "irrf-871d9.firebaseapp.com",
+      projectId: "irrf-871d9",
+      storageBucket: "irrf-871d9.firebasestorage.app",
+      messagingSenderId: "689432516264",
+      appId: "1:689432516264:web:5900a498062abf45cf149d",
+      measurementId: "G-0BNJ5G5052"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    isAnalyticsSupported().then((ok) => {
+      if (ok) getAnalytics(app);
+    }).catch(() => {});
+
+    const CLOUD_DOC_REF = doc(db, "calculadora_ir_dados", "principal");
+    let isApplyingCloudSnapshot = false;
+    let cloudSaveTimer = null;
+
+    function setCloudBadge(text, tone = "warn") {
+      const el = document.getElementById("cloud-sync-badge");
+      if (!el) return;
+      const styles = {
+        ok: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+        warn: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+        err: "bg-rose-500/15 text-rose-300 border-rose-500/30",
+        info: "bg-blue-500/15 text-blue-300 border-blue-500/30"
+      };
+      el.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${styles[tone] || styles.warn}`;
+      el.textContent = text;
+    }
+
+    function applyCloudPayload(data) {
+      if (!data || typeof data !== "object") return;
+      isApplyingCloudSnapshot = true;
+      try {
+        if (Array.isArray(data.b3)) state.b3 = data.b3;
+        if (Array.isArray(data.forex)) state.forex = data.forex;
+        if (Array.isArray(data.fxRates)) state.fxRates = data.fxRates;
+        if (Array.isArray(data.fxFlows)) state.fxFlows = data.fxFlows;
+        if (Array.isArray(data.b3Losses)) state.b3Losses = data.b3Losses;
+        if (Array.isArray(data.fxLosses)) state.fxLosses = data.fxLosses;
+        if (typeof data.lossesPin === "string") state.lossesPin = data.lossesPin;
+        if (data.filters && typeof data.filters === "object") {
+          state.filters = data.filters;
+        }
+        localStorage.setItem(STORAGE_KEYS.b3, JSON.stringify(state.b3));
+        localStorage.setItem(STORAGE_KEYS.forex, JSON.stringify(state.forex));
+        localStorage.setItem(STORAGE_KEYS.fxRates, JSON.stringify(state.fxRates));
+        localStorage.setItem(STORAGE_KEYS.fxFlows, JSON.stringify(state.fxFlows));
+        localStorage.setItem(STORAGE_KEYS.b3Losses, JSON.stringify(state.b3Losses));
+        localStorage.setItem(STORAGE_KEYS.fxLosses, JSON.stringify(state.fxLosses));
+        localStorage.setItem(STORAGE_KEYS.filters, JSON.stringify(state.filters));
+        renderAll();
+      } finally {
+        isApplyingCloudSnapshot = false;
+      }
+    }
+
+    async function syncToFirebaseNow() {
+      const payload = {
+        b3: state.b3,
+        forex: state.forex,
+        fxRates: state.fxRates,
+        fxFlows: state.fxFlows,
+        b3Losses: state.b3Losses,
+        fxLosses: state.fxLosses,
+        lossesPin: state.lossesPin,
+        filters: state.filters,
+        updatedAt: new Date().toISOString()
+      };
+      setCloudBadge("● Nuvem: Salvando...", "info");
+      try {
+        await setDoc(CLOUD_DOC_REF, payload, { merge: true });
+        setCloudBadge("● Nuvem: Sincronizado (Firebase)", "ok");
+      } catch (err) {
+        console.error("Erro ao salvar no Firebase:", err);
+        setCloudBadge("● Nuvem: Modo local (verifique regras Firestore)", "warn");
+      }
+    }
+
+    function scheduleCloudSave() {
+      if (isApplyingCloudSnapshot) return;
+      if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = setTimeout(() => {
+        syncToFirebaseNow();
+      }, 350);
+    }
+
+    async function initFirebaseSync() {
+      try {
+        const snap = await getDoc(CLOUD_DOC_REF);
+        if (snap.exists() && snap.data()) {
+          const d = snap.data();
+          const hasCloudData =
+            (Array.isArray(d.b3) && d.b3.length > 0) ||
+            (Array.isArray(d.forex) && d.forex.length > 0) ||
+            (Array.isArray(d.fxFlows) && d.fxFlows.length > 0) ||
+            (Array.isArray(d.b3Losses) && d.b3Losses.length > 0) ||
+            (Array.isArray(d.fxLosses) && d.fxLosses.length > 0);
+
+          const hasLocalData =
+            state.b3.length > 0 ||
+            state.forex.length > 0 ||
+            state.fxFlows.length > 0 ||
+            state.b3Losses.length > 0 ||
+            state.fxLosses.length > 0;
+
+          if (hasCloudData) {
+            applyCloudPayload(d);
+            setCloudBadge("● Nuvem: Sincronizado (Firebase)", "ok");
+          } else if (hasLocalData) {
+            await syncToFirebaseNow();
+          } else {
+            setCloudBadge("● Nuvem: Conectado (Firebase)", "ok");
+          }
+        } else {
+          await syncToFirebaseNow();
+        }
+
+        onSnapshot(CLOUD_DOC_REF, (docSnap) => {
+          if (!docSnap.exists() || docSnap.metadata.hasPendingWrites) return;
+          const remote = docSnap.data();
+          if (remote) {
+            applyCloudPayload(remote);
+            setCloudBadge("● Nuvem: Sincronizado (Firebase)", "ok");
+          }
+        });
+      } catch (err) {
+        console.error("Erro ao conectar ao Firebase:", err);
+        setCloudBadge("● Nuvem: Offline / Verifique Firestore", "warn");
+      }
+    }
+
+
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    const STORAGE_KEYS = {
+      b3: "ir_notas_b3_v2",
+      forex: "ir_notas_forex_v2",
+      fxRates: "ir_forex_usd_rates_daily_v20",
+      fxFlows: "ir_forex_flows_v20",
+      b3Losses: "ir_b3_losses_prev_v1",
+      fxLosses: "ir_fx_losses_prev_v1",
+      lossesPin: "ir_losses_pin_v1",
+      filters: "ir_period_filters_v8"
+    };
+
+    let activeTab = "b3";
+
+    const DEFAULT_DAILY_RATES = [
+      { id: "r-2026-07-31", date: "2026-07-31", rate: 5.0773, source: "PTAX BCB" },
+      { id: "r-2026-12-10", date: "2026-12-10", rate: 5.79, source: "Manual" },
+      { id: "r-2026-12-11", date: "2026-12-11", rate: 5.82, source: "Manual" },
+      { id: "r-2026-12-15", date: "2026-12-15", rate: 5.86, source: "Manual" }
+    ];
+
+    const legacyDeposits = JSON.parse(localStorage.getItem("ir_forex_deposits_v1") || "[]").map((d) => ({
+      ...d,
+      flowType: d.flowType || "DEPOSITO"
+    }));
+
+    const state = {
+      b3: JSON.parse(localStorage.getItem(STORAGE_KEYS.b3) || "[]"),
+      forex: JSON.parse(localStorage.getItem(STORAGE_KEYS.forex) || "[]"),
+      fxRates: JSON.parse(localStorage.getItem(STORAGE_KEYS.fxRates) || JSON.stringify(DEFAULT_DAILY_RATES)),
+      fxFlows: JSON.parse(localStorage.getItem(STORAGE_KEYS.fxFlows) || "null") || legacyDeposits,
+      b3Losses: JSON.parse(localStorage.getItem(STORAGE_KEYS.b3Losses) || "[]"),
+      fxLosses: JSON.parse(localStorage.getItem(STORAGE_KEYS.fxLosses) || "[]"),
+      lossesPin: localStorage.getItem(STORAGE_KEYS.lossesPin) || "",
+      filters: JSON.parse(localStorage.getItem(STORAGE_KEYS.filters) || "null") || {
+        b3: { year: "ALL", month: "ALL" },
+        forex: { year: "ALL", month: "ALL" }
+      }
+    };
+
+    let activeForexSubmenu = "trades";
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEYS.b3, JSON.stringify(state.b3));
+      localStorage.setItem(STORAGE_KEYS.forex, JSON.stringify(state.forex));
+      localStorage.setItem(STORAGE_KEYS.fxRates, JSON.stringify(state.fxRates));
+      localStorage.setItem(STORAGE_KEYS.fxFlows, JSON.stringify(state.fxFlows));
+      localStorage.setItem(STORAGE_KEYS.b3Losses, JSON.stringify(state.b3Losses));
+      localStorage.setItem(STORAGE_KEYS.fxLosses, JSON.stringify(state.fxLosses));
+      if (state.lossesPin) {
+        localStorage.setItem(STORAGE_KEYS.lossesPin, state.lossesPin);
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.lossesPin);
+      }
+      localStorage.setItem(STORAGE_KEYS.filters, JSON.stringify(state.filters));
+      scheduleCloudSave();
+    }
+
+    let activeB3Submenu = "trades";
+
+    let lossesUnlocked = false;
+    let pendingLossesTarget = null;
+    let pinModalMode = "unlock";
+
+    function updatePinButtonLabel() {
+      const btn = document.getElementById("btn-losses-pin");
+      if (!btn) return;
+      if (state.lossesPin) {
+        btn.textContent = lossesUnlocked ? "🔓 Senha Prejuízos (Ativa)" : "🔒 Senha Prejuízos (Bloqueada)";
+      } else {
+        btn.textContent = "🔒 Senha Prejuízos (4)";
+      }
+    }
+
+    function openUnlockPinModal(target) {
+      pendingLossesTarget = target;
+      pinModalMode = "unlock";
+      document.getElementById("pin-modal-title").textContent = "🔒 Digite a Senha (4 letras ou números)";
+      document.getElementById("pin-modal-desc").textContent =
+        "Esta área (Prejuízos a Compensar) está protegida. Informe sua senha de 4 caracteres.";
+      document.getElementById("pin-current-wrap").classList.add("hidden");
+      document.getElementById("pin-new-wrap").classList.remove("hidden");
+      document.getElementById("pin-code-label").textContent = "Senha (4 letras ou números)";
+      document.getElementById("pin-remove-btn").classList.add("hidden");
+      document.getElementById("pin-submit-btn").textContent = "Desbloquear";
+      const errEl = document.getElementById("pin-modal-error");
+      errEl.classList.add("hidden");
+      errEl.textContent = "";
+      const input = document.getElementById("pin-code-input");
+      input.value = "";
+      const modal = document.getElementById("pin-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function openPinSettingsModal() {
+      pendingLossesTarget = null;
+      const hasExistingPin = Boolean(state.lossesPin);
+      pinModalMode = hasExistingPin ? "change" : "set";
+
+      document.getElementById("pin-modal-title").textContent = hasExistingPin
+        ? "🔒 Alterar Senha (4 letras ou números)"
+        : "🔒 Cadastrar Senha (4 letras ou números)";
+
+      if (hasExistingPin) {
+        document.getElementById("pin-modal-desc").innerHTML =
+          'Para alterar ou remover a senha, informe primeiro a <strong class="text-amber-300">Senha Atual</strong> e depois a <strong class="text-white">Nova Senha</strong> (4 letras ou números).';
+        document.getElementById("pin-current-wrap").classList.remove("hidden");
+        document.getElementById("pin-code-label").textContent = "Nova Senha (4 letras ou números)";
+      } else {
+        document.getElementById("pin-modal-desc").innerHTML =
+          'Escolha uma senha com exatamente <strong class="text-white">4 letras ou números</strong> (ex.: <span class="text-amber-300">1234</span>, <span class="text-amber-300">IR26</span> ou <span class="text-amber-300">A9B2</span>) para proteger <strong>Prejuízos a Compensar</strong>.';
+        document.getElementById("pin-current-wrap").classList.add("hidden");
+        document.getElementById("pin-code-label").textContent = "Senha (4 letras ou números)";
+      }
+
+      document.getElementById("pin-new-wrap").classList.remove("hidden");
+      const remBtn = document.getElementById("pin-remove-btn");
+      if (hasExistingPin) remBtn.classList.remove("hidden");
+      else remBtn.classList.add("hidden");
+      document.getElementById("pin-submit-btn").textContent = "Salvar Senha";
+
+      const errEl = document.getElementById("pin-modal-error");
+      errEl.classList.add("hidden");
+      errEl.textContent = "";
+      document.getElementById("pin-current-input").value = "";
+      document.getElementById("pin-code-input").value = "";
+
+      const modal = document.getElementById("pin-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      setTimeout(() => {
+        const focusEl = hasExistingPin
+          ? document.getElementById("pin-current-input")
+          : document.getElementById("pin-code-input");
+        focusEl.focus();
+      }, 50);
+    }
+
+    function closePinModal() {
+      const modal = document.getElementById("pin-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      pendingLossesTarget = null;
+    }
+
+    function removeLossesPin() {
+      const errEl = document.getElementById("pin-modal-error");
+      const curInput = document.getElementById("pin-current-input");
+      const currentTyped = String(curInput.value || "").trim().toUpperCase();
+      const savedPin = String(state.lossesPin || "").toUpperCase();
+
+      if (savedPin && currentTyped !== savedPin) {
+        errEl.textContent = "Digite a Senha Atual correta no primeiro campo para remover a senha.";
+        errEl.classList.remove("hidden");
+        curInput.focus();
+        return;
+      }
+
+      state.lossesPin = "";
+      lossesUnlocked = true;
+      saveState();
+      updatePinButtonLabel();
+      closePinModal();
+      alert("Senha de Prejuízos a Compensar removida.");
+    }
+
+    function submitPinModal(e) {
+      e.preventDefault();
+      const curInput = document.getElementById("pin-current-input");
+      const input = document.getElementById("pin-code-input");
+      const errEl = document.getElementById("pin-modal-error");
+      const raw = String(input.value || "").trim().toUpperCase();
+      const savedPin = String(state.lossesPin || "").toUpperCase();
+
+      if (pinModalMode === "change" && savedPin) {
+        const currentTyped = String(curInput.value || "").trim().toUpperCase();
+        if (currentTyped !== savedPin) {
+          errEl.textContent = "Senha atual incorreta. Nenhuma alteração foi salva.";
+          errEl.classList.remove("hidden");
+          curInput.value = "";
+          curInput.focus();
+          return;
+        }
+      }
+
+      if (!/^[A-Z0-9]{4}$/.test(raw)) {
+        errEl.textContent = "A senha deve ter exatamente 4 caracteres (apenas letras ou números).";
+        errEl.classList.remove("hidden");
+        input.focus();
+        return;
+      }
+
+      if (pinModalMode === "set" || pinModalMode === "change") {
+        state.lossesPin = raw;
+        lossesUnlocked = true;
+        saveState();
+        updatePinButtonLabel();
+        closePinModal();
+        alert(pinModalMode === "change"
+          ? "Senha alterada com sucesso!"
+          : "Senha de 4 caracteres salva para Prejuízos a Compensar!");
+        return;
+      }
+
+      if (raw === savedPin) {
+        lossesUnlocked = true;
+        updatePinButtonLabel();
+        const target = pendingLossesTarget;
+        closePinModal();
+        if (target && target.market === "b3") {
+          applyB3Submenu(target.sub);
+        } else if (target && target.market === "forex") {
+          applyForexSubmenu(target.sub);
+        }
+      } else {
+        errEl.textContent = "Senha incorreta. Tente novamente.";
+        errEl.classList.remove("hidden");
+        input.value = "";
+        input.focus();
+      }
+    }
+
+    function applyB3Submenu(sub) {
+      activeB3Submenu = sub;
+      const isTrades = sub === "trades";
+      const isLosses = sub === "losses";
+      const isIrrfAntigo = sub === "irrf_antigo";
+      document.getElementById("b3-submenu-trades").classList.toggle("hidden", !isTrades);
+      document.getElementById("b3-submenu-losses").classList.toggle("hidden", !isLosses);
+      document.getElementById("b3-submenu-irrf-antigo").classList.toggle("hidden", !isIrrfAntigo);
+
+      document.getElementById("b3-subtab-trades").className = isTrades
+        ? "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white transition"
+        : "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition";
+
+      document.getElementById("b3-subtab-losses").className = isLosses
+        ? "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-600 text-white transition"
+        : "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition";
+
+      document.getElementById("b3-subtab-irrf-antigo").className = isIrrfAntigo
+        ? "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 text-slate-950 transition"
+        : "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition";
+    }
+
+    function applyForexSubmenu(sub) {
+      activeForexSubmenu = sub;
+      const isTrades = sub === "trades";
+      const isFlows = sub === "flows";
+      const isLosses = sub === "losses";
+
+      document.getElementById("fx-submenu-trades").classList.toggle("hidden", !isTrades);
+      document.getElementById("fx-submenu-flows").classList.toggle("hidden", !isFlows);
+      document.getElementById("fx-submenu-losses").classList.toggle("hidden", !isLosses);
+
+      const btnTrades = document.getElementById("fx-subtab-trades");
+      const btnFlows = document.getElementById("fx-subtab-flows");
+      const btnLosses = document.getElementById("fx-subtab-losses");
+
+      btnTrades.className = isTrades
+        ? "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 text-white transition"
+        : "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition";
+
+      btnFlows.className = isFlows
+        ? "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 text-white transition"
+        : "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition";
+
+      btnLosses.className = isLosses
+        ? "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-600 text-white transition"
+        : "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition";
+    }
+
+    function switchB3Submenu(sub) {
+      if ((sub === "losses" || sub === "irrf_antigo") && state.lossesPin && !lossesUnlocked) {
+        openUnlockPinModal({ market: "b3", sub });
+        return;
+      }
+      applyB3Submenu(sub);
+    }
+
+    function switchForexSubmenu(sub) {
+      if (sub === "losses" && state.lossesPin && !lossesUnlocked) {
+        openUnlockPinModal({ market: "forex", sub: "losses" });
+        return;
+      }
+      applyForexSubmenu(sub);
+    }
+
+    function onPeriodFilterChange() {
+      const yearVal = document.getElementById("filter-year").value;
+      const monthVal = document.getElementById("filter-month").value;
+      state.filters[activeTab] = { year: yearVal, month: monthVal };
+      saveState();
+      renderAll();
+    }
+
+    function applyFilterDropdownsForActiveTab() {
+      const f = state.filters[activeTab] || { year: "ALL", month: "ALL" };
+      const yearSelect = document.getElementById("filter-year");
+      const monthSelect = document.getElementById("filter-month");
+      if (yearSelect && (f.year === "ALL" || Array.from(yearSelect.options).some(o => o.value === f.year))) {
+        yearSelect.value = f.year;
+      } else if (yearSelect) {
+        yearSelect.value = "ALL";
+      }
+      if (monthSelect) {
+        monthSelect.value = f.month || "ALL";
+      }
+      const labelEl = document.getElementById("filter-market-label");
+      if (labelEl) {
+        if (activeTab === "b3") {
+          labelEl.textContent = "Período de Apuração (Mercado B3):";
+          labelEl.className = "text-xs font-bold uppercase tracking-wider text-blue-400";
+        } else {
+          labelEl.textContent = "Período de Apuração (Mercado Forex):";
+          labelEl.className = "text-xs font-bold uppercase tracking-wider text-emerald-400";
+        }
+      }
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      const isB3 = tab === "b3";
+      document.getElementById("panel-b3").classList.toggle("hidden", !isB3);
+      document.getElementById("panel-forex").classList.toggle("hidden", isB3);
+      if (!isB3) {
+        switchForexSubmenu(activeForexSubmenu || "trades");
+      }
+
+      document.getElementById("tab-b3").className = isB3
+        ? "w-full py-4 px-6 rounded-2xl text-xl sm:text-2xl font-extrabold tracking-wide bg-blue-600 text-white border border-blue-400/40 shadow-lg shadow-blue-950/50 transition cursor-pointer"
+        : "w-full py-4 px-6 rounded-2xl text-xl sm:text-2xl font-extrabold tracking-wide bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition cursor-pointer";
+
+      document.getElementById("tab-forex").className = !isB3
+        ? "w-full py-4 px-6 rounded-2xl text-xl sm:text-2xl font-extrabold tracking-wide bg-emerald-600 text-white border border-emerald-400/40 shadow-lg shadow-emerald-950/50 transition cursor-pointer"
+        : "w-full py-4 px-6 rounded-2xl text-xl sm:text-2xl font-extrabold tracking-wide bg-slate-900 text-slate-300 hover:text-white border border-slate-700 transition cursor-pointer";
+
+      renderAll();
+    }
+
+    function normalizeText(str) {
+      return String(str || "")
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .replace(/\(\s+/g, "(")
+        .replace(/\s+\)/g, ")")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function parseBRLNumber(str) {
+      if (str === null || str === undefined) return 0;
+      const cleaned = String(str)
+        .replace(/[^\d.,-]/g, "")
+        .replace(/\.(?=\d{3}(?:,|$))/g, "")
+        .replace(",", ".");
+      const val = parseFloat(cleaned);
+      return Number.isFinite(val) ? Math.abs(val) : 0;
+    }
+
+    function parseFlexibleSignedNumber(str) {
+      if (str === null || str === undefined) return 0;
+      let s = String(str).trim();
+      const isNegative =
+        /^\s*[\-−–—]\s*(?:R\$|\$|USD|BRL)?\s*\d/.test(s) ||
+        /\(\s*[\d.,\s]+\s*\)/.test(s) ||
+        /\bD\b/i.test(s);
+      s = s.replace(/\s+/g, "").replace(/[^\d.,]/g, "");
+      if (!s) return 0;
+
+      const lastComma = s.lastIndexOf(",");
+      const lastDot = s.lastIndexOf(".");
+      if (lastComma > lastDot) {
+        s = s.replace(/\./g, "").replace(",", ".");
+      } else if (lastDot > lastComma) {
+        s = s.replace(/,/g, "");
+      }
+
+      const val = parseFloat(s);
+      if (!Number.isFinite(val)) return 0;
+      return isNegative ? -Math.abs(val) : Math.abs(val);
+    }
+
+    function parseRateValue(str) {
+      if (str === null || str === undefined) return 0;
+      let s = String(str).trim().replace(/[^\d.,]/g, "");
+      if (!s) return 0;
+      const lastComma = s.lastIndexOf(",");
+      const lastDot = s.lastIndexOf(".");
+      if (lastComma > lastDot) {
+        s = s.replace(/\./g, "").replace(",", ".");
+      } else if (lastDot > lastComma) {
+        s = s.replace(/,/g, "");
+      }
+      const val = parseFloat(s);
+      return Number.isFinite(val) && val > 0 ? val : 0;
+    }
+
+    function formatBRL(value, includeSign = false) {
+      const absFormatted = Math.abs(value).toLocaleString("pt-BR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+      if (includeSign) {
+        return `${value < 0 ? "-" : "+"}R$ ${absFormatted}`;
+      }
+      return `R$ ${absFormatted}`;
+    }
+
+    function formatUSD(value, includeSign = false) {
+      const absFormatted = Math.abs(value).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+      if (includeSign) {
+        return `${value < 0 ? "-" : "+"}$ ${absFormatted}`;
+      }
+      return `$ ${absFormatted}`;
+    }
+
+    function formatRate(rate) {
+      return `R$ ${Number(rate || 0).toLocaleString("pt-BR", {
+        minimumFractionDigits: 4,
+        maximumFractionDigits: 4
+      })}`;
+    }
+
+    function isoToBrDate(isoStr) {
+      const m = String(isoStr || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return "--/--/----";
+      return `${m[3]}/${m[2]}/${m[1]}`;
+    }
+
+    function brToIsoDate(brStr) {
+      const m = String(brStr || "").match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (!m) return "";
+      return `${m[3]}-${m[2]}-${m[1]}`;
+    }
+
+    function getDefaultFallbackRate() {
+      if (state.fxRates.length === 0) return 5.0773;
+      const sorted = [...state.fxRates].sort((a, b) => a.date.localeCompare(b.date));
+      return Number(sorted[sorted.length - 1].rate) || 5.0773;
+    }
+
+    function getUsdRateForDate(dateStr) {
+      const targetIso = dateStr && dateStr.includes("/") ? brToIsoDate(dateStr) : dateStr;
+      if (targetIso) {
+        const exact = state.fxRates.find((r) => r.date === targetIso);
+        if (exact && Number(exact.rate) > 0) return Number(exact.rate);
+      }
+      return 0;
+    }
+
+    async function fetchBcbPtaxRate(isoDate) {
+      const m = String(isoDate || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return null;
+      const mmddyyyy = `${m[2]}-${m[3]}-${m[1]}`;
+      const url = `https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarDia(dataCotacao=@dataCotacao)?@dataCotacao='${mmddyyyy}'&$format=json`;
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error("Falha de rede ao consultar o Banco Central.");
+      const data = await resp.json();
+      if (data && Array.isArray(data.value) && data.value.length > 0) {
+        const fechamento = data.value.find((it) => String(it.tipoBoletim || "").toLowerCase().includes("fechamento"));
+        const item = fechamento || data.value[data.value.length - 1];
+        return Number(item.cotacaoVenda);
+      }
+      return null;
+    }
+
+    async function fetchBcbRateForInput() {
+      const dateInput = document.getElementById("fx-rate-date").value;
+      const statusEl = document.getElementById("fx-rate-status");
+      if (!dateInput) return;
+
+      statusEl.textContent = `Consultando cotação PTAX oficial do Banco Central para ${isoToBrDate(dateInput)}...`;
+      try {
+        const rate = await fetchBcbPtaxRate(dateInput);
+        if (rate && rate > 0) {
+          document.getElementById("fx-rate-value").value = rate.toFixed(4).replace(".", ",");
+          const existingIdx = state.fxRates.findIndex((r) => r.date === dateInput);
+          const entry = {
+            id: existingIdx >= 0 ? state.fxRates[existingIdx].id : `rate-${Date.now()}`,
+            date: dateInput,
+            rate,
+            source: "PTAX BCB"
+          };
+          if (existingIdx >= 0) state.fxRates[existingIdx] = entry;
+          else state.fxRates.push(entry);
+          saveState();
+          renderAll();
+          statusEl.textContent = `Cotação PTAX do dia ${isoToBrDate(dateInput)} salva: ${formatRate(rate)}.`;
+        } else {
+          statusEl.textContent = `Nenhuma cotação PTAX encontrada para ${isoToBrDate(dateInput)} (pode ser fim de semana ou feriado; você pode digitar o valor manualmente).`;
+        }
+      } catch (err) {
+        statusEl.textContent = `Não foi possível consultar online agora. Digite a cotação exata de ${isoToBrDate(dateInput)} no campo ao lado e clique em Salvar Cotação do Dia.`;
+      }
+    }
+
+    function saveUsdRateEntry() {
+      const dateInput = document.getElementById("fx-rate-date").value;
+      const valInput = document.getElementById("fx-rate-value").value;
+      const rate = parseRateValue(valInput);
+      if (!dateInput || rate <= 0) {
+        alert("Informe uma data válida e uma cotação USD/BRL maior que zero.");
+        return;
+      }
+
+      const existingIdx = state.fxRates.findIndex((r) => r.date === dateInput);
+      if (existingIdx >= 0) {
+        state.fxRates[existingIdx].rate = rate;
+        state.fxRates[existingIdx].source = "Manual";
+      } else {
+        state.fxRates.push({
+          id: `rate-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          date: dateInput,
+          rate,
+          source: "Manual"
+        });
+      }
+      saveState();
+      renderAll();
+      document.getElementById("fx-rate-status").textContent =
+        `Cotação de ${isoToBrDate(dateInput)} atualizada para ${formatRate(rate)}. Todas as notas e depósitos dessa data foram recalculados.`;
+    }
+
+    function editDailyRate(id) {
+      const item = state.fxRates.find((r) => r.id === id);
+      if (!item) return;
+      const typed = prompt(`Informe a cotação exata do dólar (USD/BRL) para o dia ${isoToBrDate(item.date)}:`, String(item.rate).replace(".", ","));
+      if (typed === null) return;
+      const parsed = parseRateValue(typed);
+      if (parsed <= 0) return;
+      item.rate = parsed;
+      item.source = "Manual";
+      saveState();
+      renderAll();
+    }
+
+    function removeUsdRate(id) {
+      state.fxRates = state.fxRates.filter((r) => r.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function addForexDeposit() {
+      const flowType = document.getElementById("fx-flow-type").value || "DEPOSITO";
+      const dateInput = document.getElementById("fx-dep-date").value;
+      const amountRaw = document.getElementById("fx-dep-amount").value;
+      const currency = document.getElementById("fx-dep-currency").value;
+      const parsedAmount = Math.abs(parseFlexibleSignedNumber(amountRaw));
+
+      if (!dateInput || parsedAmount <= 0) {
+        alert("Informe uma data e um valor válido.");
+        return;
+      }
+
+      const brDate = isoToBrDate(dateInput);
+      const rateUsed = getUsdRateForDate(dateInput);
+      const safeRate = rateUsed > 0 ? rateUsed : 1;
+      const usdAmount = currency === "USD" ? parsedAmount : (rateUsed > 0 ? parsedAmount / safeRate : 0);
+      const brlAmount = currency === "BRL" ? parsedAmount : (rateUsed > 0 ? parsedAmount * safeRate : 0);
+
+      state.fxFlows.push({
+        id: `flow-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        flowType,
+        dateIso: dateInput,
+        dateBr: brDate,
+        usdAmount,
+        brlAmount,
+        rateUsed
+      });
+
+      saveState();
+      renderAll();
+      if (rateUsed <= 0 && dateInput) ensureAutoPtaxForDates();
+    }
+
+    function removeForexDeposit(id) {
+      state.fxFlows = state.fxFlows.filter((d) => d.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function loadExampleDeposits() {
+      const d1 = "2026-03-10";
+      const r1 = 5.1853;
+      const d2 = "2026-08-20";
+      const r2 = 5.3484;
+
+      [
+        { id: "rate-ex-1", date: d1, rate: r1, source: "Exemplo PTAX" },
+        { id: "rate-ex-2", date: d2, rate: r2, source: "Exemplo PTAX" }
+      ].forEach((rt) => {
+        const idx = state.fxRates.findIndex((x) => x.date === rt.date);
+        if (idx >= 0) state.fxRates[idx] = rt;
+        else state.fxRates.push(rt);
+      });
+
+      state.fxFlows = [
+        {
+          id: `flow-ex1-${Date.now()}`,
+          flowType: "DEPOSITO",
+          dateIso: d1,
+          dateBr: isoToBrDate(d1),
+          usdAmount: 200,
+          brlAmount: 200 * r1,
+          rateUsed: r1
+        },
+        {
+          id: `flow-ex2-${Date.now() + 1}`,
+          flowType: "RETIRADA",
+          dateIso: d2,
+          dateBr: isoToBrDate(d2),
+          usdAmount: 100,
+          brlAmount: 100 * r2,
+          rateUsed: r2
+        }
+      ];
+      saveState();
+      renderAll();
+    }
+
+    function setStatus(market, message, isError = false) {
+      const el = document.getElementById(`status-${market}`);
+      el.classList.remove("hidden");
+      el.className = `mt-3 text-xs font-medium ${isError ? "text-rose-400" : "text-slate-300"}`;
+      el.textContent = message;
+    }
+
+    function buildSpatialLayout(items) {
+      const mapped = items
+        .filter((it) => it.str && it.str.trim().length > 0)
+        .map((it) => ({
+          str: it.str.trim(),
+          x: it.transform[4],
+          y: it.transform[5],
+          w: it.width || (it.str.length * 5)
+        }));
+
+      mapped.sort((a, b) => {
+        if (Math.abs(b.y - a.y) > 3.5) return b.y - a.y;
+        return a.x - b.x;
+      });
+
+      const rows = [];
+      for (const item of mapped) {
+        const existing = rows.find((r) => Math.abs(r.y - item.y) <= 3.5);
+        if (existing) {
+          existing.items.push(item);
+        } else {
+          rows.push({ y: item.y, items: [item] });
+        }
+      }
+
+      rows.forEach((r) => r.items.sort((a, b) => a.x - b.x));
+      const orderedText = rows.map((r) => r.items.map((i) => i.str).join(" ")).join("\n");
+      return { mapped, rows, orderedText };
+    }
+
+    function isolateFinancialBox(layout) {
+      let topY = Infinity;
+      let bottomY = -Infinity;
+
+      for (const item of layout.mapped) {
+        const norm = normalizeText(item.str).toLowerCase();
+        if (norm.includes("venda disponivel") || norm.includes("valor dos negocios")) {
+          if (item.y + 8 > topY || topY === Infinity) topY = item.y + 8;
+        }
+        if (norm.includes("custos bm&f") || norm.includes("exercicio de opcoes") || norm.includes("oz1")) {
+          if (item.y > bottomY) bottomY = item.y;
+        }
+      }
+
+      if (topY === Infinity) {
+        return {
+          items: layout.mapped,
+          rows: layout.rows,
+          text: layout.orderedText
+        };
+      }
+
+      const boxItems = layout.mapped.filter((it) => it.y <= topY && it.y >= bottomY - 2);
+      const boxRows = layout.rows.filter((r) => r.y <= topY && r.y >= bottomY - 2);
+      const boxText = boxRows.map((r) => r.items.map((i) => i.str).join(" ")).join("\n");
+      return { items: boxItems, rows: boxRows, text: boxText };
+    }
+
+    function extractBySpatialCoordinates(box) {
+      let irrfLabel = null;
+      let taxaOpLabel = null;
+      let totalLiqLabel = null;
+
+      for (let i = 0; i < box.items.length; i++) {
+        const it = box.items[i];
+        const norm = normalizeText(it.str).toLowerCase();
+
+        if (norm.includes("irrf day trade") || (norm.includes("irrf") && norm.includes("projecao"))) {
+          irrfLabel = it;
+        }
+        if (norm.includes("taxa operacional") && it.y < (irrfLabel ? irrfLabel.y + 10 : Infinity)) {
+          taxaOpLabel = it;
+        }
+        if (norm.includes("total liquido da nota") && !norm.includes("#")) {
+          totalLiqLabel = it;
+        }
+      }
+
+      let irrfValue = null;
+      if (irrfLabel) {
+        const minX = irrfLabel.x - 12;
+        const maxX = taxaOpLabel ? taxaOpLabel.x - 5 : irrfLabel.x + 170;
+        const candidates = box.items.filter((it) => {
+          const dy = irrfLabel.y - it.y;
+          return dy > 2 && dy <= 24 && it.x >= minX && it.x <= maxX && /\d+,\d{2}/.test(it.str);
+        });
+        if (candidates.length > 0) {
+          candidates.sort((a, b) => (irrfLabel.y - a.y) - (irrfLabel.y - b.y));
+          irrfValue = parseBRLNumber(candidates[0].str);
+        }
+      }
+
+      let totalLiquidoObj = null;
+      if (totalLiqLabel) {
+        const minX = totalLiqLabel.x - 15;
+        const candidates = box.items.filter((it) => {
+          const dy = totalLiqLabel.y - it.y;
+          return dy > 2 && dy <= 24 && it.x >= minX;
+        });
+        const joined = candidates.map((c) => c.str).join(" ");
+        const m = joined.match(/(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})\s*\|?\s*(C|D)?/i);
+        if (m) {
+          const amt = parseBRLNumber(m[1]);
+          const dc = (m[2] || "C").toUpperCase();
+          totalLiquidoObj = { signedValue: dc === "D" ? -amt : amt, dc };
+        }
+      }
+
+      return { irrfValue, totalLiquidoObj };
+    }
+
+    function extractBySinacorSequence(boxText) {
+      const norm = normalizeText(boxText);
+      let irrfValue = null;
+      let totalLiquidoObj = null;
+
+      const row2Match = norm.match(
+        /IRRF\s+IRRF\s+Day\s*Trade\s*\(Projecao\)[\s\S]{0,180}?Taxas\s+BM&F[^0-9]{0,40}((?:\d{1,3}(?:\.\d{3})*,\d{2}\s*(?:C|D)?\s*){2,5})/i
+      );
+      if (row2Match) {
+        const nums = row2Match[1].match(/\d{1,3}(?:\.\d{3})*,\d{2}/g);
+        if (nums && nums.length >= 2) {
+          irrfValue = parseBRLNumber(nums[1]);
+        }
+      }
+
+      if (irrfValue === null) {
+        const directIrrf = norm.match(
+          /IRRF\s+Day\s*Trade\s*\(Projecao\)[^0-9]{0,60}?(\d{1,3}(?:\.\d{3})*,\d{2})/i
+        );
+        if (directIrrf) {
+          irrfValue = parseBRLNumber(directIrrf[1]);
+        }
+      }
+
+      const directLiq = norm.match(
+        /Total\s+liquido\s+da\s+nota(?!\s*\(#\))[^0-9A-Za-z]{0,90}?(\d{1,3}(?:\.\d{3})*,\d{2})\s*\|?\s*(C|D)?/i
+      );
+      if (directLiq) {
+        const amt = parseBRLNumber(directLiq[1]);
+        const dc = (directLiq[2] || "C").toUpperCase();
+        totalLiquidoObj = { signedValue: dc === "D" ? -amt : amt, dc };
+      }
+
+      return { irrfValue, totalLiquidoObj };
+    }
+
+    function extractForexProfitLoss(fullText) {
+      const norm = normalizeText(fullText);
+      const numToken = "([+\-−–—]?\s*(?:R\$|\$|USD|BRL)?\s*\d[\d\s.,]*[.,]\d{2}\s*(?:C|D)?)";
+
+      const closedPlMatch = norm.match(/Closed\s+(?:Trade\s+)?P\/L\s*(?:[:|]\s*)*([+\-−–—]?\s*(?:R\$|\$|USD|BRL)?\s*\d[\d\s.,]*[.,]\d{2})/i);
+      if (closedPlMatch && closedPlMatch[1]) {
+        const val = parseFlexibleSignedNumber(closedPlMatch[1]);
+        return { signedValue: val, dc: val < 0 ? "D" : "C" };
+      }
+
+      const netTotalMatch = norm.match(new RegExp("Lucro\s+liquido\s+total\s*[:\-]?\s*" + numToken, "i"));
+      if (netTotalMatch && netTotalMatch[1]) {
+        const val = parseFlexibleSignedNumber(netTotalMatch[1]);
+        return { signedValue: val, dc: val < 0 ? "D" : "C" };
+      }
+
+      const grossProfitMatch = norm.match(new RegExp("Lucro\s+bruto\s*[:\-]?\s*" + numToken, "i"));
+      const grossLossMatch = norm.match(new RegExp("Perda\s+bruta\s*[:\-]?\s*" + numToken, "i"));
+      if (grossProfitMatch && grossLossMatch) {
+        const gp = Math.abs(parseFlexibleSignedNumber(grossProfitMatch[1]));
+        const gl = -Math.abs(parseFlexibleSignedNumber(grossLossMatch[1]));
+        const sumVal = Number((gp + gl).toFixed(2));
+        return { signedValue: sumVal, dc: sumVal < 0 ? "D" : "C" };
+      }
+
+      const forexPatterns = [
+        new RegExp("(?:Total\s+Net\s+Profit|Net\s+Profit|Lucro\s*/\s*Preju[ií]zo\s*(?:L[ií]quido)?|Resultado\s+L[ií]quido|Profit\s*/\s*Loss|Realized\s+P&L)\s*[:\-]?\s*" + numToken, "i"),
+        new RegExp("Total\s+liquido\s+da\s+nota(?!\s*\(#\))[^0-9A-Za-z\-]{0,80}?" + numToken, "i")
+      ];
+
+      for (const regex of forexPatterns) {
+        const m = norm.match(regex);
+        if (m && m[1]) {
+          const val = parseFlexibleSignedNumber(m[1]);
+          return {
+            signedValue: val,
+            dc: val < 0 ? "D" : "C"
+          };
+        }
+      }
+
+      return { signedValue: 0, dc: "C" };
+    }
+
+    function extractMetadata(fullText, fallbackName, market = "b3") {
+      const norm = normalizeText(fullText);
+      const nrMatch =
+        norm.match(/Nr\.?\s*nota\s*[:\-]?\s*(\d{4,12})/i) ||
+        norm.match(/N[uú]mero\s+da\s+nota\s*[:\-]?\s*(\d{4,12})/i) ||
+        norm.match(/(?:Statement|Account|Ticket|Report)\s*[:#\-]?\s*(\d{4,12})/i) ||
+        norm.match(/Nr\.?\s*nota\s*[:\-]?\s*(\d+)/i);
+
+      let finalDate = "--/--/----";
+
+      if (market === "forex") {
+        const isoMatch =
+          norm.match(/(?:Currency:\s*USD|A\/C\s*No:\s*\d+|Orders:|Deals:)[\s\S]{0,180}?(\d{4})[\.\-](\d{2})[\.\-](\d{2})/i) ||
+          norm.match(/\b(202\d)[\.\-](\d{2})[\.\-](\d{2})\b/);
+
+        if (isoMatch) {
+          finalDate = `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+        } else {
+          const ptMonths = {
+            janeiro: "01", fevereiro: "02", marco: "03", abril: "04", maio: "05", junho: "06",
+            julho: "07", agosto: "08", setembro: "09", outubro: "10", novembro: "11", dezembro: "12"
+          };
+          const extMatch = norm.match(/\b(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+(202\d)\b/i);
+          if (extMatch) {
+            const dd = String(extMatch[1]).padStart(2, "0");
+            const mm = ptMonths[extMatch[2].toLowerCase()];
+            const yy = extMatch[3];
+            finalDate = `${dd}/${mm}/${yy}`;
+          }
+        }
+      }
+
+      if (finalDate === "--/--/----") {
+        const dateMatch =
+          norm.match(/Data\s*pregao\s*[:\-]?\s*(\d{2}\/\d{2}\/\d{4})/i) ||
+          norm.match(/(\d{2}\/\d{2}\/\d{4})/);
+
+        if (dateMatch) {
+          finalDate = dateMatch[1];
+        } else {
+          const stmtDateMatch = norm.match(/(?:Currency:\s*USD|A\/C\s*No:\s*\d+)[^0-9]{0,40}(\d{4})[\.\-\/](\d{2})[\.\-\/](\d{2})/i);
+          const isoFallback = stmtDateMatch || norm.match(/(\d{4})[\.\-\/](\d{2})[\.\-\/](\d{2})/);
+          if (isoFallback) {
+            finalDate = `${isoFallback[3]}/${isoFallback[2]}/${isoFallback[1]}`;
+          }
+        }
+      }
+
+      const folhaMatch = norm.match(/Folha\s*[:\-]?\s*(\d+(?:\s*\/\s*\d+)?)/i);
+
+      return {
+        nrNota: nrMatch ? nrMatch[1] : fallbackName.replace(/\.pdf$/i, ""),
+        dataPregao: finalDate,
+        folha: folhaMatch ? folhaMatch[1].replace(/\s+/g, "") : "1"
+      };
+    }
+
+    async function readPdfPage(pdfDoc, pageNum) {
+      const page = await pdfDoc.getPage(pageNum);
+      const textContent = await page.getTextContent();
+      const layout = buildSpatialLayout(textContent.items);
+
+      if (layout.orderedText.trim().length < 30 && window.Tesseract) {
+        const viewport = page.getViewport({ scale: 2.2 });
+        const canvas = document.createElement("canvas");
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext("2d");
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        const ocrResult = await Tesseract.recognize(canvas, "por");
+        const ocrText = ocrResult.data.text || "";
+        return {
+          mapped: [],
+          rows: [],
+          orderedText: ocrText
+        };
+      }
+
+      return layout;
+    }
+
+    async function parsePdfFile(file, market) {
+      const arrayBuffer = await file.arrayBuffer();
+      const loadingTask = pdfjsLib.getDocument({
+        data: new Uint8Array(arrayBuffer),
+        disableWorker: true,
+        isEvalSupported: false
+      });
+      const pdfDoc = await loadingTask.promise;
+
+      const totalPages = pdfDoc.numPages;
+      const lastLayout = await readPdfPage(pdfDoc, totalPages);
+
+      let headerText = lastLayout.orderedText;
+      if ((market === "forex" || !/Nr\.?\s*nota/i.test(headerText)) && totalPages > 1) {
+        const firstLayout = await readPdfPage(pdfDoc, 1);
+        headerText = `${firstLayout.orderedText}\n${lastLayout.orderedText}`;
+      }
+
+      const meta = extractMetadata(headerText, file.name, market);
+      const box = isolateFinancialBox(lastLayout);
+
+      const spatial = extractBySpatialCoordinates(box);
+      const sequential = extractBySinacorSequence(box.text);
+
+      let totalLiq =
+        spatial.totalLiquidoObj !== null
+          ? spatial.totalLiquidoObj
+          : (sequential.totalLiquidoObj !== null ? sequential.totalLiquidoObj : null);
+
+      if (market === "forex" && (!totalLiq || totalLiq.signedValue === 0)) {
+        totalLiq = extractForexProfitLoss(lastLayout.orderedText);
+        if ((!totalLiq || totalLiq.signedValue === 0) && totalPages > 1) {
+          const prevLayout = await readPdfPage(pdfDoc, totalPages - 1);
+          const prevTry = extractForexProfitLoss(prevLayout.orderedText);
+          if (prevTry && prevTry.signedValue !== 0) {
+            totalLiq = prevTry;
+          }
+        }
+      }
+
+      if (!totalLiq) {
+        totalLiq = { signedValue: 0, dc: "C" };
+      }
+
+      const irrfDayTrade =
+        market === "forex"
+          ? 0
+          : (spatial.irrfValue !== null
+              ? spatial.irrfValue
+              : (sequential.irrfValue !== null ? sequential.irrfValue : 0));
+
+      return {
+        id: `${market}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        fileName: file.name,
+        nrNota: meta.nrNota,
+        dataPregao: meta.dataPregao,
+        folha: totalPages > 1 ? `${totalPages}/${totalPages} (Última)` : `1/1`,
+        liquido: totalLiq.signedValue,
+        dc: totalLiq.dc,
+        irrfDayTrade,
+        debugBoxText: market === "forex" ? lastLayout.orderedText : (box.text || lastLayout.orderedText)
+      };
+    }
+
+    function excelSerialToBrDate(serial) {
+      if (!Number.isFinite(serial) || serial < 20000 || serial > 80000) return "";
+      const utcDays = Math.floor(serial - 25569);
+      const dt = new Date(utcDays * 86400 * 1000);
+      if (Number.isNaN(dt.getTime())) return "";
+      const d = String(dt.getUTCDate()).padStart(2, "0");
+      const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+      const y = dt.getUTCFullYear();
+      return `${d}/${m}/${y}`;
+    }
+
+    function extractDateFromCell(val) {
+      if (val === null || val === undefined) return "";
+      if (typeof val === "number") return excelSerialToBrDate(val);
+      if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        const d = String(val.getUTCDate()).padStart(2, "0");
+        const m = String(val.getUTCMonth() + 1).padStart(2, "0");
+        const y = val.getUTCFullYear();
+        return `${d}/${m}/${y}`;
+      }
+      const s = String(val).trim();
+      const br = s.match(/\b(\d{2}\/\d{2}\/\d{4})\b/);
+      if (br) return br[1];
+      const iso = s.match(/\b(\d{4})[.\-/](\d{2})[.\-/](\d{2})\b/);
+      if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+      return "";
+    }
+
+    function extractSignedAmountFromCell(val) {
+      if (val === null || val === undefined || val === "") return null;
+      if (typeof val === "number") {
+        return Number.isFinite(val) ? val : null;
+      }
+      const s = String(val).trim();
+      if (!s || /^data|hora|symbol|ativo|par|ticket|order|tipo|side|lote|volume|preco|preço|status|id$/i.test(s)) {
+        return null;
+      }
+      if (/\d{2}[\/\-]\d{2}[\/\-]\d{4}/.test(s)) return null;
+      const numMatch = s.match(/^[+\-]?\s*(?:R\$|\$|USD|BRL)?\s*[\(\[]?\d[\d.,\s]*[\)\]]?\s*(?:C|D)?$/i);
+      if (!numMatch) return null;
+      const parsed = parseFlexibleSignedNumber(s);
+      return Number.isFinite(parsed) ? parsed : null;
+    }
+
+    async function parseExcelFile(file, market) {
+      if (!window.XLSX) {
+        throw new Error("Biblioteca de leitura Excel não carregada.");
+      }
+      const arrayBuffer = await file.arrayBuffer();
+      const workbook = XLSX.read(arrayBuffer, { type: "array" });
+      const sheetNames = workbook.SheetNames || [];
+
+      let totalLiquido = 0;
+      let foundExplicitSummary = false;
+      let detectedDate = "";
+      let summaryLines = [];
+      let tradeCount = 0;
+
+      for (const sheetName of sheetNames) {
+        const ws = workbook.Sheets[sheetName];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+        if (!rows || rows.length === 0) continue;
+
+        let headerRowIdx = -1;
+        let profitColIdx = -1;
+        let dateColIdx = -1;
+
+        for (let r = 0; r < Math.min(rows.length, 30); r++) {
+          const rowCells = rows[r].map((c) => normalizeText(String(c || "")).toLowerCase());
+          const pIdx = rowCells.findIndex((c) =>
+            /^(lucro|prejuizo|resultado|profit|p&l|p\/l|net profit|liquido|ganho|valor liquido|resultado liquido)/.test(c) ||
+            /(lucro.*prejuizo|profit.*loss|closed trade p\/l|resultado liquido)/.test(c)
+          );
+          const dIdx = rowCells.findIndex((c) =>
+            /^(data|fechamento|liquidacao|close time|time|date|dia)/.test(c)
+          );
+          if (pIdx >= 0) {
+            headerRowIdx = r;
+            profitColIdx = pIdx;
+            if (dIdx >= 0) dateColIdx = dIdx;
+            break;
+          }
+        }
+
+        for (let r = 0; r < rows.length; r++) {
+          const joinedRow = rows[r].map((c) => String(c || "")).join(" ");
+          const normRow = normalizeText(joinedRow).toLowerCase();
+          const dtCell = extractDateFromCell(rows[r][dateColIdx >= 0 ? dateColIdx : 0]) || extractDateFromCell(joinedRow);
+          if (dtCell && !detectedDate) detectedDate = dtCell;
+
+          let lltCellVal = null;
+          for (let c = 0; c < rows[r].length; c++) {
+            const cNorm = normalizeText(String(rows[r][c] || "")).toLowerCase();
+            if (cNorm.includes("lucro liquido total")) {
+              for (let k = c + 1; k < Math.min(rows[r].length, c + 6); k++) {
+                const rawCell = rows[r][k];
+                if (rawCell === null || rawCell === undefined || String(rawCell).trim() === "") continue;
+                const parsedCell = typeof rawCell === "number" ? rawCell : parseFlexibleSignedNumber(String(rawCell));
+                if (Number.isFinite(parsedCell)) {
+                  lltCellVal = parsedCell;
+                  break;
+                }
+              }
+              break;
+            }
+          }
+
+          const gpInRow = normRow.match(/lucro\s+bruto\s*[:\-]?\s*([+\-−–—]?\s*\d[\d\s.,]*[.,]\d{2})/i);
+          const glInRow = normRow.match(/perda\s+bruta\s*[:\-]?\s*([+\-−–—]?\s*\d[\d\s.,]*[.,]\d{2})/i);
+          const lltInRow = normRow.match(/lucro\s+liquido\s+total\s*[:\-]?\s*([+\-−–—]?\s*\d[\d\s.,]*[.,]\d{2})/i);
+
+          if (lltCellVal !== null) {
+            totalLiquido = lltCellVal;
+            foundExplicitSummary = true;
+            summaryLines.push(`[Aba: ${sheetName}] Lucro líquido total (célula): ${totalLiquido.toFixed(2)}`);
+            break;
+          }
+
+          if (lltInRow && lltInRow[1]) {
+            totalLiquido = parseFlexibleSignedNumber(lltInRow[1]);
+            foundExplicitSummary = true;
+            summaryLines.push(`[Aba: ${sheetName}] ${joinedRow}`);
+            break;
+          }
+          if (gpInRow && glInRow) {
+            const gp = Math.abs(parseFlexibleSignedNumber(gpInRow[1]));
+            const gl = -Math.abs(parseFlexibleSignedNumber(glInRow[1]));
+            totalLiquido = Number((gp + gl).toFixed(2));
+            foundExplicitSummary = true;
+            summaryLines.push(`[Aba: ${sheetName}] ${joinedRow} => Soma Lucro bruto + Perda bruta: ${totalLiquido.toFixed(2)}`);
+            break;
+          }
+
+          const isSummaryRow =
+            !foundExplicitSummary &&
+            /(total\s*(liquido|geral|do\s*mes|mensal|lucro|resultado)|resultado\s*(liquido|final|total|do\s*mes)|lucro\s*(liquido|total)|net\s*profit|closed\s*trade\s*p\/l|saldo\s*final)/.test(normRow) &&
+            !/(subtotal\s*parcial|comissao\s*total|total\s+de\s+negociac|operacoes|ganhos|perdas)/.test(normRow);
+
+          if (isSummaryRow) {
+            const candidateCells = profitColIdx >= 0
+              ? [rows[r][profitColIdx], ...rows[r].slice().reverse()]
+              : rows[r].slice().reverse();
+
+            for (const cell of candidateCells) {
+              const val = extractSignedAmountFromCell(cell);
+              if (val !== null && Math.abs(val) > 0) {
+                totalLiquido = val;
+                foundExplicitSummary = true;
+                summaryLines.push(`[Aba: ${sheetName}] ${joinedRow}`);
+                break;
+              }
+            }
+          }
+        }
+
+        if (!foundExplicitSummary && headerRowIdx >= 0 && profitColIdx >= 0) {
+          let sheetSum = 0;
+          let sheetTrades = 0;
+          for (let r = headerRowIdx + 1; r < rows.length; r++) {
+            const row = rows[r];
+            const rawJoined = normalizeText(row.join(" ")).toLowerCase();
+            if (!rawJoined || /^(total|resumo|subtotal|media|média) /.test(rawJoined)) continue;
+
+            const val = extractSignedAmountFromCell(row[profitColIdx]);
+            if (val !== null) {
+              sheetSum += val;
+              sheetTrades++;
+              const rowDate = (dateColIdx >= 0 ? extractDateFromCell(row[dateColIdx]) : "") || extractDateFromCell(row.join(" "));
+              if (rowDate) detectedDate = rowDate;
+            }
+          }
+          if (sheetTrades > 0) {
+            totalLiquido += sheetSum;
+            tradeCount += sheetTrades;
+            summaryLines.push(`[Aba: ${sheetName}] Soma de ${sheetTrades} linha(s): ${sheetSum.toFixed(2)}`);
+          }
+        }
+
+        if (!detectedDate) {
+          for (let r = 0; r < rows.length; r++) {
+            const dFound = extractDateFromCell(rows[r].join(" "));
+            if (dFound) {
+              detectedDate = dFound;
+              break;
+            }
+          }
+        }
+      }
+
+      if (!detectedDate) {
+        const fnameMatch = file.name.match(/(\d{2})[.\-_](\d{2})[.\-_](\d{4})/);
+        if (fnameMatch) {
+          detectedDate = `${fnameMatch[1]}/${fnameMatch[2]}/${fnameMatch[3]}`;
+        } else {
+          const monthNames = {
+            jan: "01", janeiro: "01", fev: "02", fevereiro: "02", mar: "03", marco: "03",
+            abr: "04", abril: "04", mai: "05", maio: "05", jun: "06", junho: "06",
+            jul: "07", julho: "07", ago: "08", agosto: "08", set: "09", setembro: "09",
+            out: "10", outubro: "10", nov: "11", novembro: "11", dez: "12", dezembro: "12"
+          };
+          const lowerName = normalizeText(file.name).toLowerCase();
+          for (const [mKey, mNum] of Object.entries(monthNames)) {
+            if (new RegExp("\b" + mKey + "\b").test(lowerName)) {
+              const yrMatch = lowerName.match(/\b(202\d)\b/);
+              const yr = yrMatch ? yrMatch[1] : "2026";
+              detectedDate = `01/${mNum}/${yr}`;
+              break;
+            }
+          }
+        }
+      }
+
+      return {
+        id: `${market}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        fileName: file.name,
+        nrNota: file.name.replace(/\.(xlsx|xls|csv)$/i, ""),
+        dataPregao: detectedDate || "--/--/----",
+        folha: foundExplicitSummary ? "Excel (Resumo)" : (tradeCount > 0 ? `Excel (${tradeCount} linhas)` : "Excel"),
+        liquido: totalLiquido,
+        dc: totalLiquido < 0 ? "D" : "C",
+        irrfDayTrade: 0,
+        debugBoxText: summaryLines.length > 0
+          ? summaryLines.join("\n")
+          : `Arquivo Excel lido: ${file.name} | Abas: ${sheetNames.join(", ")} | Valor detectado: ${totalLiquido}`
+      };
+    }
+
+    function isExcelFile(file) {
+      const name = String(file && file.name || "").toLowerCase();
+      return /\.(xlsx|xls|csv)$/.test(name);
+    }
+
+    async function handleFiles(fileList, market) {
+      if (!fileList || fileList.length === 0) return;
+      const files = Array.from(fileList);
+      setStatus(market, `Lendo ${files.length} arquivo(s)...`);
+
+      let added = 0;
+      let updated = 0;
+
+      for (const file of files) {
+        try {
+          const parsed = isExcelFile(file)
+            ? await parseExcelFile(file, market)
+            : await parsePdfFile(file, market);
+
+          const existingIdx = state[market].findIndex(
+            (n) => n.nrNota === parsed.nrNota && n.dataPregao === parsed.dataPregao && parsed.nrNota !== file.name.replace(/\.(pdf|xlsx|xls|csv)$/i, "")
+          );
+          if (existingIdx >= 0) {
+            parsed.id = state[market][existingIdx].id;
+            state[market][existingIdx] = parsed;
+            updated++;
+          } else {
+            state[market].push(parsed);
+            added++;
+          }
+        } catch (err) {
+          console.error(err);
+          setStatus(market, `Erro ao ler "${file.name}". Verifique se o arquivo não está protegido ou corrompido.`, true);
+        }
+      }
+
+      if (added > 0 || updated > 0) {
+        saveState();
+        renderAll();
+        if (market === "forex") ensureAutoPtaxForDates();
+        const parts = [];
+        if (added > 0) parts.push(`${added} nova(s) adicionada(s)`);
+        if (updated > 0) parts.push(`${updated} existente(s) atualizada(s)`);
+        setStatus(market, `Sucesso: ${parts.join(" e ")} — cálculos atualizados.`);
+      }
+
+      const inputEl = document.getElementById(`${market}-pdf-input`);
+      if (inputEl) inputEl.value = "";
+    }
+
+    function parseDateParts(dateStr) {
+      const m = String(dateStr || "").match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if (!m) return { day: 0, month: "00", year: "0000", sortKey: 0 };
+      return {
+        day: Number(m[1]),
+        month: m[2],
+        year: m[3],
+        sortKey: Number(`${m[3]}${m[2]}${m[1]}`)
+      };
+    }
+
+    function syncYearFilterOptions() {
+      const yearSelect = document.getElementById("filter-year");
+      const currentVal = yearSelect.value;
+      const years = new Set(["2026"]);
+      [...state.b3, ...state.forex, ...state.fxFlows].forEach((n) => {
+        const dStr = n.dataPregao || n.dateBr || "";
+        const parts = parseDateParts(dStr);
+        if (parts.year !== "0000") years.add(parts.year);
+      });
+
+      const sortedYears = Array.from(years).sort((a, b) => b.localeCompare(a));
+      yearSelect.innerHTML =
+        `<option value="ALL">Todos os anos</option>` +
+        sortedYears.map((y) => `<option value="${y}">${y}</option>`).join("");
+
+      const targetYear = (state.filters[activeTab] && state.filters[activeTab].year) || currentVal || "ALL";
+      if (targetYear === "ALL" || sortedYears.includes(targetYear)) {
+        yearSelect.value = targetYear;
+      } else {
+        yearSelect.value = "ALL";
+      }
+    }
+
+    function getFilteredNotes(market, ascending = false) {
+      const mf = state.filters[market] || { year: "ALL", month: "ALL" };
+      const yearVal = mf.year || "ALL";
+      const monthVal = mf.month || "ALL";
+
+      return state[market]
+        .filter((n) => {
+          const parts = parseDateParts(n.dataPregao);
+          if (yearVal !== "ALL" && parts.year !== yearVal) return false;
+          if (monthVal !== "ALL" && parts.month !== monthVal) return false;
+          return true;
+        })
+        .sort((a, b) => {
+          const diff = parseDateParts(a.dataPregao).sortKey - parseDateParts(b.dataPregao).sortKey;
+          return ascending ? diff : -diff;
+        });
+    }
+
+    function editIrrf(market, id) {
+      const item = state[market].find((n) => n.id === id);
+      if (!item) return;
+      const currentStr = item.irrfDayTrade.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+      const typed = prompt(`Informe o IRRF Day Trade (Projeção) da Nota #${item.nrNota}:`, currentStr);
+      if (typed === null) return;
+      item.irrfDayTrade = parseBRLNumber(typed);
+      saveState();
+      renderAll();
+    }
+
+    function editLiquido(market, id) {
+      const item = state[market].find((n) => n.id === id);
+      if (!item) return;
+      const currentStr = `${item.liquido < 0 ? "-" : ""}${Math.abs(item.liquido).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
+      const label = market === "forex" ? "Lucro (+) ou Prejuízo (-) da nota Forex (ex: 350,00 ou -120,50)" : "Total líquido da nota (ex: 534,60 C ou 120,00 D)";
+      const typed = prompt(`Informe o ${label} — Nota #${item.nrNota}:`, currentStr);
+      if (typed === null) return;
+      const signed = parseFlexibleSignedNumber(typed);
+      item.liquido = signed;
+      item.dc = signed < 0 ? "D" : "C";
+      saveState();
+      renderAll();
+    }
+
+    function openDebugModal(market, id) {
+      const item = state[market].find((n) => n.id === id);
+      if (!item) return;
+      document.getElementById("debug-title").textContent = `Nota #${item.nrNota} (${item.dataPregao}) — Texto Extraído`;
+      document.getElementById("debug-content").textContent = item.debugBoxText || "Sem texto bruto armazenado para esta nota.";
+      const modal = document.getElementById("debug-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeDebugModal() {
+      const modal = document.getElementById("debug-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function removeNote(market, id) {
+      state[market] = state[market].filter((n) => n.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function clearNotes(market) {
+      if (state[market].length === 0) return;
+      if (!confirm("Deseja remover todas as notas desta aba?")) return;
+      state[market] = [];
+      saveState();
+      renderAll();
+      document.getElementById(`status-${market}`).classList.add("hidden");
+    }
+
+    function loadExampleNotes() {
+      state.b3.push(
+        {
+          id: `b3-ex1-${Date.now()}`,
+          fileName: "nota_846811.pdf",
+          nrNota: "846811",
+          dataPregao: "11/12/2026",
+          folha: "1/1",
+          liquido: 123.00,
+          dc: "C",
+          irrfDayTrade: 1.24,
+          debugBoxText: "IRRF: 0,00 | IRRF Day Trade (Projeção): 1,24 | Total líquido da nota: 123,00 C"
+        },
+        {
+          id: `b3-ex2-${Date.now() + 1}`,
+          fileName: "nota_857439.pdf",
+          nrNota: "857439",
+          dataPregao: "14/12/2026",
+          folha: "2/2 (Última)",
+          liquido: 534.60,
+          dc: "C",
+          irrfDayTrade: 5.40,
+          debugBoxText: "IRRF: 0,00 | IRRF Day Trade (Projeção): 5,40 | Total líquido da nota: 534,60 C"
+        }
+      );
+      saveState();
+      renderAll();
+      setStatus("b3", "Exemplo carregado com 2 notas: Total líquido +R$ 657,60 e IRRF Day Trade (Projeção) R$ 6,64.");
+    }
+
+    function loadExampleForex() {
+      state.forex.push(
+        {
+          id: `fx-ex1-${Date.now()}`,
+          fileName: "forex_xauusd_31jul.pdf",
+          nrNota: "FX-3107",
+          dataPregao: "31/07/2026",
+          folha: "1/1",
+          liquido: 250.00,
+          dc: "C",
+          irrfDayTrade: 0,
+          debugBoxText: "Closed Trade P/L: +250.00 (31/07/2026)"
+        },
+        {
+          id: `fx-ex2-${Date.now() + 1}`,
+          fileName: "forex_xauusd_10dez.pdf",
+          nrNota: "FX-1012",
+          dataPregao: "10/12/2026",
+          folha: "1/1",
+          liquido: -100.00,
+          dc: "D",
+          irrfDayTrade: 0,
+          debugBoxText: "Closed Trade P/L: -100.00 (10/12/2026)"
+        }
+      );
+      saveState();
+      renderAll();
+      setStatus("forex", "Exemplo Forex carregado com cotação diária (31/07/2026 = R$ 5,0773).");
+    }
+
+    function exportBackupJSON() {
+      const payload = {
+        app: "Calculadora IR — Notas de Corretagem (B3 & Forex)",
+        exportedAt: new Date().toISOString(),
+        b3: state.b3,
+        forex: state.forex,
+        fxRates: state.fxRates,
+        fxFlows: state.fxFlows,
+        b3Losses: state.b3Losses,
+        fxLosses: state.fxLosses
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `backup_ir_notas_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackupJSON(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (Array.isArray(parsed.b3)) state.b3 = parsed.b3;
+          if (Array.isArray(parsed.forex)) state.forex = parsed.forex;
+          if (Array.isArray(parsed.fxRates)) state.fxRates = parsed.fxRates;
+          if (Array.isArray(parsed.fxFlows)) state.fxFlows = parsed.fxFlows;
+          else if (Array.isArray(parsed.fxDeposits)) state.fxFlows = parsed.fxDeposits;
+          if (Array.isArray(parsed.b3Losses)) state.b3Losses = parsed.b3Losses;
+          if (Array.isArray(parsed.fxLosses)) state.fxLosses = parsed.fxLosses;
+          saveState();
+          renderAll();
+          setStatus(activeTab, "Backup restaurado com sucesso.");
+        } catch (err) {
+          alert("Arquivo de backup inválido.");
+        }
+      };
+      reader.readAsText(fileList[0]);
+    }
+
+    function exportCSV() {
+      const list = getFilteredNotes(activeTab, true);
+      if (list.length === 0) {
+        alert("Nenhuma nota no período atual para exportar.");
+        return;
+      }
+
+      if (activeTab === "forex") {
+        let running = 0;
+        const header = ["Mercado", "Data", "Nota", "Lucro / Prejuizo", "Cotacao do Dia (USD/BRL)", "Resultado em R$", "Acumulado Progressivo"];
+        const rows = list.map((n) => {
+          const val = Number(n.liquido) || 0;
+          const rate = getUsdRateForDate(n.dataPregao);
+          const brlVal = val * rate;
+          running += val;
+          return [
+            "FOREX",
+            n.dataPregao,
+            n.nrNota,
+            val.toFixed(2).replace(".", ","),
+            rate.toFixed(4).replace(".", ","),
+            brlVal.toFixed(2).replace(".", ","),
+            running.toFixed(2).replace(".", ",")
+          ];
+        });
+        const csvContent = "﻿" + [header, ...rows].map((r) => r.join(";")).join("\n");
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `relatorio_forex_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        return;
+      }
+
+      const header = ["Mercado", "Data Pregao", "Nr Nota", "Folha", "Total Liquido", "C/D", "IRRF Day Trade (Projecao)"];
+      const rows = list.map((n) => [
+        "B3",
+        n.dataPregao,
+        n.nrNota,
+        n.folha,
+        n.liquido.toFixed(2).replace(".", ","),
+        n.liquido < 0 ? "D" : "C",
+        n.irrfDayTrade.toFixed(2).replace(".", ",")
+      ]);
+      const csvContent = "﻿" + [header, ...rows].map((r) => r.join(";")).join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `relatorio_ir_b3_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function renderB3() {
+      const filteredList = getFilteredNotes("b3", false);
+      const totalSaved = state.b3.length;
+      const tbody = document.getElementById("tbody-b3");
+      const emptyEl = document.getElementById("empty-b3");
+      const badgeEl = document.getElementById("badge-count-b3");
+      const tfoot = document.getElementById("tfoot-b3");
+
+      badgeEl.textContent = `${filteredList.length} de ${totalSaved} nota(s)`;
+
+      const totalLiquido = filteredList.reduce((acc, n) => acc + (Number(n.liquido) || 0), 0);
+      const totalIrrf = filteredList.reduce((acc, n) => acc + (Number(n.irrfDayTrade) || 0), 0);
+
+      const liqEl = document.getElementById("b3-total-liquido");
+      liqEl.textContent = formatBRL(totalLiquido, true);
+      liqEl.className = `text-3xl sm:text-4xl font-extrabold mt-3 tabular-nums ${
+        totalLiquido < 0 ? "text-rose-400" : "text-emerald-400"
+      }`;
+
+      document.getElementById("b3-total-irrf").textContent = formatBRL(totalIrrf, false);
+
+      const prevLossDT = state.b3Losses
+        .filter((p) => (p.entryType || "prejuizo") === "prejuizo" && p.mod === "day_trade")
+        .reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+
+      const compensadoDT = totalLiquido > 0 ? Math.min(totalLiquido, prevLossDT) : 0;
+      const saldoRestanteDT = Math.max(0, prevLossDT - compensadoDT) + (totalLiquido < 0 ? Math.abs(totalLiquido) : 0);
+      const baseCalculoDT = totalLiquido > 0 ? Math.max(0, totalLiquido - prevLossDT) : 0;
+      const impostoBrutoDT = baseCalculoDT * 0.20;
+      const irrfNotasUsado = impostoBrutoDT > 0 ? Math.min(impostoBrutoDT, totalIrrf) : 0;
+      const darfPagarDT = Math.max(0, impostoBrutoDT - irrfNotasUsado);
+
+      const darfEl = document.getElementById("b3-total-darf");
+      const darfHintEl = document.getElementById("b3-total-darf-hint");
+      if (darfEl) darfEl.textContent = formatBRL(darfPagarDT, false);
+      if (darfHintEl) {
+        darfHintEl.textContent =
+          `Base: ${formatBRL(baseCalculoDT, false)} × 20% − IRRF Notas ${formatBRL(irrfNotasUsado, false)} | Prej. rest.: ${formatBRL(saldoRestanteDT, false)}`;
+      }
+
+      if (filteredList.length > 0) {
+        tfoot.classList.remove("hidden");
+        document.getElementById("tfoot-label-b3").textContent = `Total consolidado (${filteredList.length} ${filteredList.length === 1 ? "nota" : "notas"})`;
+        const tfootLiq = document.getElementById("tfoot-liquido-b3");
+        tfootLiq.textContent = formatBRL(totalLiquido, true);
+        tfootLiq.className = `py-3.5 px-4 text-right tabular-nums ${totalLiquido < 0 ? "text-rose-400" : "text-emerald-400"}`;
+        document.getElementById("tfoot-irrf-b3").textContent = formatBRL(totalIrrf, false);
+      } else {
+        tfoot.classList.add("hidden");
+      }
+
+      if (filteredList.length === 0) {
+        tbody.innerHTML = "";
+        emptyEl.classList.remove("hidden");
+        return;
+      }
+
+      emptyEl.classList.add("hidden");
+      tbody.innerHTML = filteredList
+        .map((n) => {
+          const isNeg = n.liquido < 0;
+          const dcLabel = isNeg ? "D" : "C";
+          const dcBadgeClass = isNeg
+            ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+            : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
+          const liqTextClass = isNeg ? "text-rose-400" : "text-emerald-400";
+
+          return `
+            <tr class="hover:bg-slate-900/50 transition">
+              <td class="py-3.5 px-4 text-slate-200 whitespace-nowrap">${n.dataPregao}</td>
+              <td class="py-3.5 px-4">
+                <div class="font-semibold text-white">Nota #${n.nrNota}</div>
+                <div class="flex items-center gap-2 mt-0.5">
+                  <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[11px] font-medium text-slate-300">Folha ${n.folha}</span>
+                  <span class="text-xs text-slate-400">${n.fileName}</span>
+                </div>
+              </td>
+              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                <button onclick="editLiquido('b3', '${n.id}')" title="Clique para editar valor" class="inline-flex items-center gap-2 font-bold tabular-nums ${liqTextClass} hover:underline">
+                  <span>${formatBRL(n.liquido, true)}</span>
+                  <span class="px-1.5 py-0.5 text-[10px] font-bold rounded border ${dcBadgeClass}">${dcLabel}</span>
+                </button>
+              </td>
+              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                <button onclick="editIrrf('b3', '${n.id}')" title="Clique para editar IRRF Day Trade" class="font-bold text-amber-400 tabular-nums hover:underline">
+                  ${formatBRL(n.irrfDayTrade, false)}
+                </button>
+              </td>
+              <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  ✓ Conferido
+                </span>
+              </td>
+              <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                <div class="inline-flex items-center gap-2">
+                  <button onclick="openDebugModal('b3', '${n.id}')" title="Ver texto extraído da última folha" class="px-2 py-1 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 border border-slate-700 transition">
+                    Ver
+                  </button>
+                  <button onclick="removeNote('b3', '${n.id}')" title="Remover nota" class="px-2 py-1 rounded-lg text-xs font-medium text-rose-400 hover:bg-rose-500/10 transition">
+                    Excluir
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    const pendingPtaxLookups = new Set();
+
+    function collectAllForexIsoDates() {
+      const dates = new Set();
+      state.forex.forEach((n) => {
+        const iso = brToIsoDate(n.dataPregao);
+        if (iso) dates.add(iso);
+      });
+      state.fxFlows.forEach((d) => {
+        if (d.dateIso) dates.add(d.dateIso);
+        else if (d.dateBr) {
+          const iso = brToIsoDate(d.dateBr);
+          if (iso) dates.add(iso);
+        }
+      });
+      return Array.from(dates);
+    }
+
+    async function ensureAutoPtaxForDates() {
+      const isoDates = collectAllForexIsoDates();
+      let changed = false;
+
+      for (const iso of isoDates) {
+        const already = state.fxRates.find((r) => r.date === iso && Number(r.rate) > 0);
+        if (already || pendingPtaxLookups.has(iso)) continue;
+
+        pendingPtaxLookups.add(iso);
+        try {
+          const rate = await fetchBcbPtaxRate(iso);
+          if (rate && rate > 0) {
+            const idx = state.fxRates.findIndex((r) => r.date === iso);
+            const entry = {
+              id: idx >= 0 ? state.fxRates[idx].id : `ptax-${iso}`,
+              date: iso,
+              rate,
+              source: "PTAX BCB"
+            };
+            if (idx >= 0) state.fxRates[idx] = entry;
+            else state.fxRates.push(entry);
+            changed = true;
+          }
+        } catch (err) {
+          // Mantém pendente até próxima tentativa se houver falha de rede
+        } finally {
+          pendingPtaxLookups.delete(iso);
+        }
+      }
+
+      if (changed) {
+        saveState();
+        renderAll();
+      }
+    }
+
+    let todayQuoteCache = { isoDate: "", rate: 0, label: "" };
+
+    async function ensureTodayDollarQuote() {
+      const todayIso = getTodayIsoDate();
+      const existingToday = state.fxRates.find((r) => r.date === todayIso && Number(r.rate) > 0);
+      if (existingToday) {
+        todayQuoteCache = {
+          isoDate: todayIso,
+          rate: Number(existingToday.rate),
+          label: `Dólar do dia (${isoToBrDate(todayIso)})`
+        };
+        return;
+      }
+
+      const base = new Date(`${todayIso}T12:00:00`);
+      for (let offset = 0; offset <= 5; offset++) {
+        const dt = new Date(base);
+        dt.setDate(base.getDate() - offset);
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, "0");
+        const d = String(dt.getDate()).padStart(2, "0");
+        const candIso = `${y}-${m}-${d}`;
+
+        try {
+          const rate = await fetchBcbPtaxRate(candIso);
+          if (rate && rate > 0) {
+            const idx = state.fxRates.findIndex((r) => r.date === candIso);
+            const entry = {
+              id: idx >= 0 ? state.fxRates[idx].id : `ptax-${candIso}`,
+              date: candIso,
+              rate,
+              source: "PTAX BCB"
+            };
+            if (idx >= 0) state.fxRates[idx] = entry;
+            else state.fxRates.push(entry);
+            saveState();
+
+            todayQuoteCache = {
+              isoDate: candIso,
+              rate,
+              label: candIso === todayIso
+                ? `Dólar do dia (${isoToBrDate(candIso)})`
+                : `Último fechamento (${isoToBrDate(candIso)})`
+            };
+            const activeRateEl = document.getElementById("forex-active-usd-rate");
+            const activeHintEl = document.getElementById("forex-active-usd-rate-hint");
+            if (activeRateEl) activeRateEl.textContent = formatRate(rate);
+            if (activeHintEl) activeHintEl.textContent = todayQuoteCache.label;
+            return;
+          }
+        } catch (err) {
+          // Segue para o proximo dia anterior
+        }
+      }
+    }
+
+    function renderForexRatesTable() {
+      const activeRateEl = document.getElementById("forex-active-usd-rate");
+      const activeHintEl = document.getElementById("forex-active-usd-rate-hint");
+      const todayIso = getTodayIsoDate();
+
+      const todayEntry = state.fxRates.find((r) => r.date === todayIso && Number(r.rate) > 0);
+      if (todayEntry) {
+        activeRateEl.textContent = formatRate(todayEntry.rate);
+        if (activeHintEl) activeHintEl.textContent = `Dólar do dia (${isoToBrDate(todayIso)})`;
+      } else if (todayQuoteCache.rate > 0) {
+        activeRateEl.textContent = formatRate(todayQuoteCache.rate);
+        if (activeHintEl) activeHintEl.textContent = todayQuoteCache.label;
+      } else {
+        activeRateEl.textContent = "Carregando...";
+        if (activeHintEl) activeHintEl.textContent = `Cotação do dia (${isoToBrDate(todayIso)})`;
+      }
+
+      ensureTodayDollarQuote();
+      ensureAutoPtaxForDates();
+    }
+
+    function computeForexFlowsAccounting(flows) {
+      const sorted = [...flows].sort((a, b) => {
+        const da = a.dateIso || brToIsoDate(a.dateBr) || "";
+        const db = b.dateIso || brToIsoDate(b.dateBr) || "";
+        if (da !== db) return da.localeCompare(db);
+        return String(a.id || "").localeCompare(String(b.id || ""));
+      });
+
+      let poolUsd = 0;
+      let poolBrlCost = 0;
+
+      let totalDepUsd = 0;
+      let totalDepBrl = 0;
+      let totalRetUsd = 0;
+      let totalRetBrl = 0;
+      let totalVarCambialBrl = 0;
+
+      const rows = sorted.map((d) => {
+        const isRetirada = d.flowType === "RETIRADA";
+        const rateNow = getUsdRateForDate(d.dateIso || d.dateBr);
+        const usdVal = Number(d.usdAmount) || 0;
+        const brlVal = rateNow > 0 ? usdVal * rateNow : (Number(d.brlAmount) || 0);
+
+        let varCambial = 0;
+        let avgCostBefore = poolUsd > 0 ? poolBrlCost / poolUsd : rateNow;
+
+        if (!isRetirada) {
+          poolUsd += usdVal;
+          poolBrlCost += brlVal;
+          totalDepUsd += usdVal;
+          totalDepBrl += brlVal;
+        } else {
+          const costBasisOfWithdrawal = poolUsd > 0 ? Math.min(poolBrlCost, usdVal * (poolBrlCost / poolUsd)) : 0;
+          varCambial = rateNow > 0 ? (brlVal - costBasisOfWithdrawal) : 0;
+          poolUsd = Math.max(0, poolUsd - usdVal);
+          poolBrlCost = Math.max(0, poolBrlCost - costBasisOfWithdrawal);
+          totalRetUsd += usdVal;
+          totalRetBrl += brlVal;
+          totalVarCambialBrl += varCambial;
+        }
+
+        return {
+          ...d,
+          isRetirada,
+          rateNow,
+          usdVal,
+          brlVal,
+          avgCostBefore,
+          varCambial,
+          poolUsdAfter: poolUsd,
+          poolBrlAfter: poolBrlCost
+        };
+      });
+
+      return {
+        rows,
+        totalDepUsd,
+        totalDepBrl,
+        totalRetUsd,
+        totalRetBrl,
+        netUsd: totalDepUsd - totalRetUsd,
+        netBrl: totalDepBrl - totalRetBrl,
+        totalVarCambialBrl,
+        endingUsd: poolUsd,
+        endingBrlAtCost: poolBrlCost
+      };
+    }
+
+    function getTodayIsoDate() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function hasDec31ReachedOrSelected(targetYear) {
+      const targetIso = `${targetYear}-12-31`;
+      const todayIso = getTodayIsoDate();
+      const explicitDec31 = state.fxRates.find((r) => r.date === targetIso && Number(r.rate) > 0);
+      return Boolean(explicitDec31) || todayIso >= targetIso;
+    }
+
+    function getDec31RateForYear(yearVal) {
+      if (!yearVal || yearVal === "ALL") return 0;
+      const target = `${yearVal}-12-31`;
+      if (!hasDec31ReachedOrSelected(yearVal)) return 0;
+      return getUsdRateForDate(target);
+    }
+
+    function renderForexDeposits() {
+      const mf = state.filters.forex || { year: "ALL", month: "ALL" };
+      const yearVal = mf.year || "ALL";
+      const monthVal = mf.month || "ALL";
+
+      const accounting = computeForexFlowsAccounting(state.fxFlows);
+
+      const filteredRows = accounting.rows.filter((d) => {
+        const parts = parseDateParts(d.dateBr);
+        if (yearVal !== "ALL" && parts.year !== yearVal) return false;
+        if (monthVal !== "ALL" && parts.month !== monthVal) return false;
+        return true;
+      });
+
+      const tbodyDeps = document.getElementById("tbody-fx-deposits");
+      if (filteredRows.length === 0) {
+        tbodyDeps.innerHTML = `<tr><td colspan="7" class="py-5 px-4 text-center text-slate-400">Nenhum depósito ou retirada lançado para este período.</td></tr>`;
+      } else {
+        tbodyDeps.innerHTML = filteredRows
+          .map((d) => {
+            const badgeClass = d.isRetirada
+              ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+              : "bg-blue-500/15 text-blue-300 border-blue-500/30";
+            const labelTipo = d.isRetirada ? "RETIRADA (-)" : "DEPÓSITO (+)";
+            const valClass = d.isRetirada ? "text-rose-400" : "text-blue-400";
+
+            const varCell = d.isRetirada
+              ? `<span class="${d.varCambial < 0 ? "text-rose-400" : "text-emerald-400"}">${formatBRL(d.varCambial, true)}</span>`
+              : `<span class="text-slate-400">Custo: ${d.rateNow > 0 ? formatRate(d.rateNow) : "Pendente"}</span>`;
+
+            return `
+              <tr class="hover:bg-slate-900/50">
+                <td class="py-2.5 px-4 text-slate-200">${d.dateBr}</td>
+                <td class="py-2.5 px-4">
+                  <span class="px-2 py-0.5 rounded border text-[11px] font-bold ${badgeClass}">${labelTipo}</span>
+                </td>
+                <td class="py-2.5 px-4 text-right font-bold tabular-nums ${valClass}">${formatUSD(d.usdVal, d.isRetirada)}</td>
+                <td class="py-2.5 px-4 text-right font-semibold text-amber-400 tabular-nums">${d.rateNow > 0 ? formatRate(d.rateNow) : "Pendente"}</td>
+                <td class="py-2.5 px-4 text-right font-bold tabular-nums ${d.isRetirada ? "text-rose-400" : "text-emerald-400"}">${formatBRL(d.brlVal, d.isRetirada)}</td>
+                <td class="py-2.5 px-4 text-right font-bold tabular-nums">${varCell}</td>
+                <td class="py-2.5 px-4 text-center">
+                  <button onclick="removeForexDeposit('${d.id}')" class="text-rose-400 hover:underline">Excluir</button>
+                </td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+
+      const periodDepUsd = filteredRows.filter((r) => !r.isRetirada).reduce((a, b) => a + b.usdVal, 0);
+      const periodDepBrl = filteredRows.filter((r) => !r.isRetirada).reduce((a, b) => a + b.brlVal, 0);
+      const periodRetUsd = filteredRows.filter((r) => r.isRetirada).reduce((a, b) => a + b.usdVal, 0);
+      const periodRetBrl = filteredRows.filter((r) => r.isRetirada).reduce((a, b) => a + b.brlVal, 0);
+      const periodVarBrl = filteredRows.filter((r) => r.isRetirada).reduce((a, b) => a + b.varCambial, 0);
+
+      document.getElementById("forex-total-depositado-usd").textContent = formatUSD(periodDepUsd);
+      document.getElementById("forex-total-depositado-brl").textContent = `Convertido na PTAX de fechamento do dia: ${formatBRL(periodDepBrl, false)}`;
+
+      document.getElementById("forex-total-retirado-usd").textContent = formatUSD(periodRetUsd);
+      document.getElementById("forex-total-retirado-brl").textContent = `Convertido na PTAX de fechamento do dia: ${formatBRL(periodRetBrl, false)}`;
+
+      const varEl = document.getElementById("forex-var-cambial-flows");
+      varEl.textContent = formatBRL(periodVarBrl, true);
+      varEl.className = `text-2xl sm:text-3xl font-extrabold mt-2 tabular-nums ${periodVarBrl < 0 ? "text-rose-400" : "text-emerald-400"}`;
+      const allDepUsd = accounting.rows.filter((r) => !r.isRetirada).reduce((a, b) => a + b.usdVal, 0);
+      const allRetUsd = accounting.rows.filter((r) => r.isRetirada).reduce((a, b) => a + b.usdVal, 0);
+      const allTradesUsd = state.forex.reduce((a, b) => a + (Number(b.liquido) || 0), 0);
+      const capitalTotalUsd = (allDepUsd - allRetUsd) + allTradesUsd;
+
+      const capFlowsEl = document.getElementById("forex-capital-flows");
+      if (capFlowsEl) {
+        capFlowsEl.textContent = formatUSD(capitalTotalUsd, false);
+        capFlowsEl.className = `text-2xl sm:text-3xl font-extrabold mt-2 tabular-nums ${
+          capitalTotalUsd < 0 ? "text-rose-400" : "text-violet-300"
+        }`;
+      }
+      const capFlowsHint = document.getElementById("forex-capital-flows-hint");
+      if (capFlowsHint) {
+        capFlowsHint.textContent = `Fluxo: ${formatUSD(allDepUsd - allRetUsd, true)} | Trades: ${formatUSD(allTradesUsd, true)}`;
+      }
+
+      document.getElementById("forex-var-cambial-flows-hint").textContent =
+        `Saldo líquido USD: ${formatUSD(periodDepUsd - periodRetUsd, true)} | R$: ${formatBRL(periodDepBrl - periodRetBrl, true)}`;
+
+      renderYearEndClosureReport(yearVal, accounting);
+    }
+
+    function renderYearEndClosureReport(yearVal, accounting) {
+      const targetYear = yearVal === "ALL" ? "2026" : yearVal;
+      const yearTrades = state.forex.filter((n) => parseDateParts(n.dataPregao).year === targetYear);
+      const yearFlows = accounting.rows.filter((d) => parseDateParts(d.dateBr).year === targetYear);
+
+      const depUsd = yearFlows.filter((f) => !f.isRetirada).reduce((a, b) => a + b.usdVal, 0);
+      const depBrl = yearFlows.filter((f) => !f.isRetirada).reduce((a, b) => a + b.brlVal, 0);
+      const retUsd = yearFlows.filter((f) => f.isRetirada).reduce((a, b) => a + b.usdVal, 0);
+      const retBrl = yearFlows.filter((f) => f.isRetirada).reduce((a, b) => a + b.brlVal, 0);
+      const varRealizadaBrl = yearFlows.filter((f) => f.isRetirada).reduce((a, b) => a + b.varCambial, 0);
+
+      const tradeUsd = yearTrades.reduce((a, b) => a + (Number(b.liquido) || 0), 0);
+      const tradeBrl = yearTrades.reduce((a, b) => {
+        const val = Number(b.liquido) || 0;
+        const rate = getUsdRateForDate(b.dataPregao);
+        return a + val * rate;
+      }, 0);
+
+      const dec31Unlocked = yearVal !== "ALL" && hasDec31ReachedOrSelected(targetYear);
+      const rateDec31 = dec31Unlocked ? getDec31RateForYear(targetYear) : 0;
+
+      const saldoFinalUsd = (depUsd - retUsd) + tradeUsd;
+      const saldoFinalBrlDec31 = dec31Unlocked && rateDec31 > 0 ? saldoFinalUsd * rateDec31 : 0;
+      const baseCustoBrl = Math.max(0, depBrl - retBrl) + (tradeBrl > 0 ? tradeBrl : 0);
+      const varPosicaoDec31 = dec31Unlocked && rateDec31 > 0 ? saldoFinalBrlDec31 - baseCustoBrl : 0;
+
+      document.getElementById("closure-year-label").textContent = targetYear;
+      document.getElementById("closure-dep-summary").textContent = `${formatUSD(depUsd)} (${formatBRL(depBrl, false)})`;
+      document.getElementById("closure-ret-summary").textContent = `${formatUSD(retUsd)} (${formatBRL(retBrl, false)})`;
+      document.getElementById("closure-var-realizada").textContent = formatBRL(varRealizadaBrl, true);
+      document.getElementById("closure-var-realizada").className =
+        `text-base font-extrabold tabular-nums ${varRealizadaBrl < 0 ? "text-rose-400" : "text-emerald-400"}`;
+
+      document.getElementById("closure-trade-summary").textContent = `${formatUSD(tradeUsd, true)} (${formatBRL(tradeBrl, true)})`;
+
+      if (!dec31Unlocked) {
+        document.getElementById("closure-dec31-rate").textContent = "Aguardando 31/12";
+        document.getElementById("closure-final-usd").textContent = "Aguardando 31/12";
+        document.getElementById("closure-final-brl").textContent = "Aguardando 31/12";
+        document.getElementById("closure-var-dec31").textContent = "Aguardando 31/12";
+        document.getElementById("closure-var-dec31").className = "text-base font-extrabold text-slate-400 mt-1 block tabular-nums";
+      } else {
+        document.getElementById("closure-dec31-rate").textContent = rateDec31 > 0 ? formatRate(rateDec31) : "Pendente 31/12";
+        document.getElementById("closure-final-usd").textContent = formatUSD(saldoFinalUsd, true);
+        document.getElementById("closure-final-brl").textContent = formatBRL(saldoFinalBrlDec31, true);
+        document.getElementById("closure-var-dec31").textContent = formatBRL(varPosicaoDec31, true);
+        document.getElementById("closure-var-dec31").className =
+          `text-base font-extrabold tabular-nums ${varPosicaoDec31 < 0 ? "text-rose-400" : "text-cyan-400"}`;
+      }
+    }
+
+    function renderForex() {
+      renderForexRatesTable();
+      renderForexDeposits();
+
+      const chronologicalList = getFilteredNotes("forex", true);
+      const totalSaved = state.forex.length;
+      const tbody = document.getElementById("tbody-forex");
+      const emptyEl = document.getElementById("empty-forex");
+      const badgeEl = document.getElementById("badge-count-forex");
+      const tfoot = document.getElementById("tfoot-forex");
+
+      badgeEl.textContent = `${chronologicalList.length} de ${totalSaved} nota(s)`;
+
+      const totalLiquido = chronologicalList.reduce((acc, n) => acc + (Number(n.liquido) || 0), 0);
+      const totalBrlConverted = chronologicalList.reduce((acc, n) => {
+        const val = Number(n.liquido) || 0;
+        const rate = getUsdRateForDate(n.dataPregao);
+        return acc + val * rate;
+      }, 0);
+
+      const accountingFlows = computeForexFlowsAccounting(state.fxFlows);
+      const allDepUsd = accountingFlows.rows.filter((r) => !r.isRetirada).reduce((a, b) => a + b.usdVal, 0);
+      const allRetUsd = accountingFlows.rows.filter((r) => r.isRetirada).reduce((a, b) => a + b.usdVal, 0);
+      const allTradesUsd = state.forex.reduce((a, b) => a + (Number(b.liquido) || 0), 0);
+      const capitalAtualUsd = (allDepUsd - allRetUsd) + allTradesUsd;
+
+      const capTradesEl = document.getElementById("forex-capital-trades");
+      if (capTradesEl) {
+        capTradesEl.textContent = formatUSD(capitalAtualUsd, false);
+        capTradesEl.className = `text-2xl sm:text-3xl font-extrabold mt-2 tabular-nums ${
+          capitalAtualUsd < 0 ? "text-rose-400" : "text-violet-300"
+        }`;
+      }
+      const capTradesHint = document.getElementById("forex-capital-trades-hint");
+      if (capTradesHint) {
+        capTradesHint.textContent = `Fluxo: ${formatUSD(allDepUsd - allRetUsd, true)} | Trades: ${formatUSD(allTradesUsd, true)}`;
+      }
+
+      const isTotalLoss = totalLiquido < 0;
+
+      const cardLabel = document.getElementById("forex-card-label");
+      cardLabel.textContent = isTotalLoss
+        ? "● Prejuízo Acumulado Forex (Período)"
+        : "● Lucro Acumulado Forex (Período)";
+      cardLabel.className = `text-xs font-bold uppercase tracking-wider ${isTotalLoss ? "text-rose-400" : "text-emerald-400"}`;
+
+      const liqEl = document.getElementById("forex-total-liquido");
+      liqEl.textContent = formatUSD(totalLiquido, true);
+      liqEl.className = `text-2xl sm:text-3xl font-extrabold mt-2 tabular-nums ${
+        isTotalLoss ? "text-rose-400" : "text-emerald-400"
+      }`;
+
+      document.getElementById("forex-total-brl-hint").textContent =
+        `Convertido pela PTAX de venda de fechamento: ${formatBRL(totalBrlConverted, true)}`;
+      document.getElementById("forex-total-brl-card").textContent = formatBRL(totalBrlConverted, true);
+
+      const totalFxPrevLoss = state.fxLosses.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+      const resultadoBrutoExterior = totalBrlConverted;
+      const compensadoFx = resultadoBrutoExterior > 0 ? Math.min(resultadoBrutoExterior, totalFxPrevLoss) : 0;
+      const saldoRestanteFx = Math.max(0, totalFxPrevLoss - compensadoFx) + (resultadoBrutoExterior < 0 ? Math.abs(resultadoBrutoExterior) : 0);
+      const baseCalculoFx = resultadoBrutoExterior > 0 ? Math.max(0, resultadoBrutoExterior - totalFxPrevLoss) : 0;
+      const impostoFx15 = baseCalculoFx * 0.15;
+
+      const fxTaxEl = document.getElementById("forex-total-tax-15");
+      const fxTaxHintEl = document.getElementById("forex-total-tax-15-hint");
+      if (fxTaxEl) fxTaxEl.textContent = formatBRL(impostoFx15, false);
+      if (fxTaxHintEl) {
+        fxTaxHintEl.textContent =
+          `Base (Trades): ${formatBRL(baseCalculoFx, false)} × 15% | Saldo a compensar: ${formatBRL(saldoRestanteFx, false)}`;
+      }
+
+      if (chronologicalList.length > 0) {
+        tfoot.classList.remove("hidden");
+        document.getElementById("tfoot-label-forex").textContent = `Resultado acumulado (${chronologicalList.length} ${chronologicalList.length === 1 ? "nota" : "notas"})`;
+        const tfootLiq = document.getElementById("tfoot-liquido-forex");
+        tfootLiq.textContent = formatUSD(totalLiquido, true);
+        tfootLiq.className = `py-3.5 px-4 text-right tabular-nums ${isTotalLoss ? "text-rose-400" : "text-emerald-400"}`;
+
+        const tfootBrl = document.getElementById("tfoot-brl-forex");
+        tfootBrl.textContent = formatBRL(totalBrlConverted, true);
+        tfootBrl.className = `py-3.5 px-4 text-right tabular-nums ${totalBrlConverted < 0 ? "text-rose-400" : "text-cyan-400"}`;
+
+        const tfootAcc = document.getElementById("tfoot-acumulado-forex");
+        tfootAcc.textContent = formatUSD(totalLiquido, true);
+        tfootAcc.className = `py-3.5 px-4 text-right tabular-nums ${isTotalLoss ? "text-rose-400" : "text-blue-400"}`;
+      } else {
+        tfoot.classList.add("hidden");
+      }
+
+      if (chronologicalList.length === 0) {
+        tbody.innerHTML = "";
+        emptyEl.classList.remove("hidden");
+        return;
+      }
+
+      emptyEl.classList.add("hidden");
+      let runningBalance = 0;
+
+      tbody.innerHTML = chronologicalList
+        .map((n) => {
+          const val = Number(n.liquido) || 0;
+          const rate = getUsdRateForDate(n.dataPregao);
+          const brlResult = rate > 0 ? val * rate : 0;
+          runningBalance += val;
+
+          const isNeg = val < 0;
+          const statusLabel = isNeg ? "PREJUÍZO" : "LUCRO";
+          const statusBadgeClass = isNeg
+            ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+            : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
+          const valTextClass = isNeg ? "text-rose-400" : "text-emerald-400";
+          const brlTextClass = brlResult < 0 ? "text-rose-400" : "text-cyan-400";
+          const accTextClass = runningBalance < 0 ? "text-rose-400" : "text-blue-400";
+
+          return `
+            <tr class="hover:bg-slate-900/50 transition">
+              <td class="py-3.5 px-4 text-slate-200 whitespace-nowrap">${n.dataPregao}</td>
+              <td class="py-3.5 px-4">
+                <div class="font-semibold text-white">Nota #${n.nrNota}</div>
+                <div class="text-xs text-slate-400">${n.fileName}</div>
+              </td>
+              <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                <button onclick="editLiquido('forex', '${n.id}')" title="Clique para editar Lucro/Prejuízo desta nota" class="inline-flex items-center gap-2 font-bold tabular-nums ${valTextClass} hover:underline">
+                  <span>${formatUSD(val, true)}</span>
+                  <span class="px-1.5 py-0.5 text-[10px] font-bold rounded border ${statusBadgeClass}">${statusLabel}</span>
+                </button>
+              </td>
+              <td class="py-3.5 px-4 text-right whitespace-nowrap font-semibold text-amber-400 tabular-nums">
+                ${formatRate(rate)}
+              </td>
+              <td class="py-3.5 px-4 text-right whitespace-nowrap font-bold tabular-nums ${brlTextClass}">
+                ${formatBRL(brlResult, true)}
+              </td>
+              <td class="py-3.5 px-4 text-right whitespace-nowrap font-bold tabular-nums ${accTextClass}">
+                ${formatUSD(runningBalance, true)}
+              </td>
+              <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                <div class="inline-flex items-center gap-2">
+                  <button onclick="openDebugModal('forex', '${n.id}')" title="Ver texto extraído da nota" class="px-2 py-1 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 border border-slate-700 transition">
+                    Ver
+                  </button>
+                  <button onclick="removeNote('forex', '${n.id}')" title="Remover nota" class="px-2 py-1 rounded-lg text-xs font-medium text-rose-400 hover:bg-rose-500/10 transition">
+                    Excluir
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+
+    function onB3LossTypeChange() {
+      const entryType = document.getElementById("b3-loss-type").value || "prejuizo";
+      const modWrap = document.getElementById("b3-loss-mod-wrap");
+      const amountLabel = document.getElementById("b3-loss-amount-label");
+      const amountInput = document.getElementById("b3-loss-amount");
+      if (entryType === "irrf_compensar") {
+        if (modWrap) modWrap.classList.add("hidden");
+        if (amountLabel) amountLabel.textContent = "IRRF a Compensar (R$)";
+        if (amountInput) amountInput.placeholder = "Ex: 45,80";
+      } else {
+        if (modWrap) modWrap.classList.remove("hidden");
+        if (amountLabel) amountLabel.textContent = "Valor do Prejuízo (R$)";
+        if (amountInput) amountInput.placeholder = "Ex: 1200,00";
+      }
+    }
+
+    function addB3Loss() {
+      const entryType = document.getElementById("b3-loss-type").value || "prejuizo";
+      const year = parseInt(document.getElementById("b3-loss-year").value, 10) || 2025;
+      const mod = entryType === "irrf_compensar" ? "irrf" : (document.getElementById("b3-loss-mod").value || "day_trade");
+      const val = Math.abs(parseFlexibleSignedNumber(document.getElementById("b3-loss-amount").value));
+      const obs = document.getElementById("b3-loss-obs").value.trim();
+      if (val <= 0) {
+        alert("Informe um valor válido maior que zero.");
+        return;
+      }
+      state.b3Losses.push({ id: `b3l-${Date.now()}`, entryType, year, mod, amount: val, obs });
+      document.getElementById("b3-loss-amount").value = "";
+      document.getElementById("b3-loss-obs").value = "";
+      saveState();
+      renderAll();
+    }
+
+    function removeB3Loss(id) {
+      state.b3Losses = state.b3Losses.filter((x) => x.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function renderB3Losses() {
+      const tb = document.getElementById("tbody-b3-losses");
+      if (!tb) return;
+      let totalDT = 0, totalST = 0, totalIrrfComp = 0;
+      const sorted = [...state.b3Losses].sort((a, b) => a.year - b.year);
+      if (sorted.length === 0) {
+        tb.innerHTML = '<tr><td colspan="5" class="py-5 px-4 text-center text-slate-400">Nenhum prejuízo ou IRRF a compensar cadastrado para a B3.</td></tr>';
+      } else {
+        tb.innerHTML = sorted.map((p) => {
+          const isIrrf = p.entryType === "irrf_compensar";
+          if (isIrrf) {
+            totalIrrfComp += Number(p.amount) || 0;
+          } else if (p.mod === "day_trade") {
+            totalDT += Number(p.amount) || 0;
+          } else {
+            totalST += Number(p.amount) || 0;
+          }
+
+          const tipoLabel = isIrrf
+            ? '<span class="px-2 py-0.5 rounded border text-[11px] font-bold bg-amber-500/15 text-amber-300 border-amber-500/30">IRRF a Compensar</span>'
+            : `<span class="px-2 py-0.5 rounded border text-[11px] font-bold bg-rose-500/15 text-rose-300 border-rose-500/30">Prejuízo — ${p.mod === "day_trade" ? "Day Trade" : "Swing Trade"}</span>`;
+
+          const valColor = isIrrf ? "text-amber-400" : "text-rose-400";
+
+          return `
+            <tr class="hover:bg-slate-900/50">
+              <td class="py-2.5 px-4 text-slate-200 font-semibold">${p.year}</td>
+              <td class="py-2.5 px-4">${tipoLabel}</td>
+              <td class="py-2.5 px-4 text-right font-bold ${valColor} tabular-nums">${formatBRL(p.amount, false)}</td>
+              <td class="py-2.5 px-4 text-slate-400">${p.obs || "-"}</td>
+              <td class="py-2.5 px-4 text-center"><button onclick="removeB3Loss('${p.id}')" class="text-rose-400 hover:underline">Excluir</button></td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      const filteredB3 = getFilteredNotes("b3", false);
+      const totalLiqB3 = filteredB3.reduce((acc, n) => acc + (Number(n.liquido) || 0), 0);
+      const totalIrrfB3 = filteredB3.reduce((acc, n) => acc + (Number(n.irrfDayTrade) || 0), 0);
+
+      const compensadoDT = totalLiqB3 > 0 ? Math.min(totalLiqB3, totalDT) : 0;
+      const novoPrejuizoDT = totalLiqB3 < 0 ? Math.abs(totalLiqB3) : 0;
+      const saldoRestanteDT = Math.max(0, totalDT - compensadoDT) + novoPrejuizoDT;
+
+      const baseDT = totalLiqB3 > 0 ? Math.max(0, totalLiqB3 - totalDT) : 0;
+      const impostoBrutoDT = baseDT * 0.20;
+      const irrfNotasUsado = impostoBrutoDT > 0 ? Math.min(impostoBrutoDT, totalIrrfB3) : 0;
+      const darfEst = Math.max(0, impostoBrutoDT - irrfNotasUsado);
+
+      document.getElementById("b3-loss-total-dt").textContent = formatBRL(saldoRestanteDT, false);
+      const dtHint = document.getElementById("b3-loss-dt-hint");
+      if (dtHint) {
+        dtHint.textContent =
+          `Inicial: ${formatBRL(totalDT, false)} | Abatido pelos ganhos: ${formatBRL(compensadoDT, false)}` +
+          (novoPrejuizoDT > 0 ? ` | Novo prejuízo: +${formatBRL(novoPrejuizoDT, false)}` : "");
+      }
+      document.getElementById("b3-loss-total-st").textContent = formatBRL(totalST, false);
+
+      const irrfCompTotalEl = document.getElementById("b3-irrf-comp-total");
+      if (irrfCompTotalEl) irrfCompTotalEl.textContent = formatBRL(totalIrrfComp, false);
+      const irrfCompHintEl = document.getElementById("b3-irrf-comp-hint");
+      if (irrfCompHintEl) {
+        irrfCompHintEl.textContent = `Saldo separado na aba 3. IRRF Antigo (não altera com notas)`;
+      }
+
+      document.getElementById("b3-loss-darf-est").textContent = formatBRL(darfEst, false);
+      const darfHint = document.getElementById("b3-loss-darf-hint");
+      if (darfHint) {
+        darfHint.textContent = `Base: ${formatBRL(baseDT, false)} × 20% − IRRF Notas ${formatBRL(irrfNotasUsado, false)}`;
+      }
+    }
+
+    function addB3IrrfAntigo() {
+      const year = parseInt(document.getElementById("b3-irrf-old-year").value, 10) || 2025;
+      const val = Math.abs(parseFlexibleSignedNumber(document.getElementById("b3-irrf-old-amount").value));
+      const obs = document.getElementById("b3-irrf-old-obs").value.trim();
+      if (val <= 0) {
+        alert("Informe um valor de IRRF antigo maior que zero.");
+        return;
+      }
+      state.b3Losses.push({ id: `b3irrf-${Date.now()}`, entryType: "irrf_compensar", year, mod: "irrf", amount: val, obs });
+      document.getElementById("b3-irrf-old-amount").value = "";
+      document.getElementById("b3-irrf-old-obs").value = "";
+      saveState();
+      renderAll();
+    }
+
+    function removeB3IrrfAntigo(id) {
+      state.b3Losses = state.b3Losses.filter((x) => x.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function renderB3IrrfAntigo() {
+      const tb = document.getElementById("tbody-b3-irrf-antigo");
+      if (!tb) return;
+      const items = state.b3Losses
+        .filter((p) => p.entryType === "irrf_compensar")
+        .sort((a, b) => a.year - b.year);
+
+      const totalAntigo = items.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+      if (items.length === 0) {
+        tb.innerHTML = '<tr><td colspan="4" class="py-5 px-4 text-center text-slate-400">Nenhum IRRF antigo cadastrado para declaração.</td></tr>';
+      } else {
+        tb.innerHTML = items.map((p) => `
+          <tr class="hover:bg-slate-900/50">
+            <td class="py-2.5 px-4 text-slate-200 font-semibold">${p.year}</td>
+            <td class="py-2.5 px-4 text-right font-bold text-amber-400 tabular-nums">${formatBRL(p.amount, false)}</td>
+            <td class="py-2.5 px-4 text-slate-400">${p.obs || "-"}</td>
+            <td class="py-2.5 px-4 text-center"><button onclick="removeB3IrrfAntigo('${p.id}')" class="text-rose-400 hover:underline">Excluir</button></td>
+          </tr>
+        `).join("");
+      }
+
+      const filteredB3 = getFilteredNotes("b3", false);
+      const totalLiqB3 = filteredB3.reduce((acc, n) => acc + (Number(n.liquido) || 0), 0);
+      const totalIrrfNotas = filteredB3.reduce((acc, n) => acc + (Number(n.irrfDayTrade) || 0), 0);
+      const prevLossDT = state.b3Losses
+        .filter((p) => (p.entryType || "prejuizo") === "prejuizo" && p.mod === "day_trade")
+        .reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+
+      const baseDT = totalLiqB3 > 0 ? Math.max(0, totalLiqB3 - prevLossDT) : 0;
+      const impostoBrutoDT = baseDT * 0.20;
+      const irrfUsado = impostoBrutoDT > 0 ? Math.min(impostoBrutoDT, totalIrrfNotas) : 0;
+
+      const elAntigo = document.getElementById("b3-irrf-antigo-total");
+      const elNotas = document.getElementById("b3-irrf-ano-notas");
+      const elUsado = document.getElementById("b3-irrf-usado-darf");
+      if (elAntigo) elAntigo.textContent = formatBRL(totalAntigo, false);
+      if (elNotas) elNotas.textContent = formatBRL(totalIrrfNotas, false);
+      if (elUsado) elUsado.textContent = formatBRL(irrfUsado, false);
+    }
+
+    function addFxLoss() {
+      const year = parseInt(document.getElementById("fx-loss-year").value, 10) || 2025;
+      const val = Math.abs(parseFlexibleSignedNumber(document.getElementById("fx-loss-amount").value));
+      const obs = document.getElementById("fx-loss-obs").value.trim();
+      if (val <= 0) {
+        alert("Informe um valor de prejuízo válido maior que zero.");
+        return;
+      }
+      state.fxLosses.push({ id: `fxl-${Date.now()}`, year, amount: val, obs });
+      document.getElementById("fx-loss-amount").value = "";
+      document.getElementById("fx-loss-obs").value = "";
+      saveState();
+      renderAll();
+    }
+
+    function removeFxLoss(id) {
+      state.fxLosses = state.fxLosses.filter((x) => x.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function renderFxLosses() {
+      const tb = document.getElementById("tbody-fx-losses");
+      if (!tb) return;
+      let totalFxLoss = 0;
+      const sorted = [...state.fxLosses].sort((a, b) => a.year - b.year);
+      if (sorted.length === 0) {
+        tb.innerHTML = '<tr><td colspan="4" class="py-5 px-4 text-center text-slate-400">Nenhum prejuízo de anos anteriores cadastrado para o Forex / Exterior.</td></tr>';
+      } else {
+        tb.innerHTML = sorted.map((p) => {
+          totalFxLoss += Number(p.amount) || 0;
+          return `
+            <tr class="hover:bg-slate-900/50">
+              <td class="py-2.5 px-4 text-slate-200 font-semibold">${p.year}</td>
+              <td class="py-2.5 px-4 text-right font-bold text-rose-400 tabular-nums">${formatBRL(p.amount, false)}</td>
+              <td class="py-2.5 px-4 text-slate-400">${p.obs || "-"}</td>
+              <td class="py-2.5 px-4 text-center"><button onclick="removeFxLoss('${p.id}')" class="text-rose-400 hover:underline">Excluir</button></td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      const filteredFx = getFilteredNotes("forex", true);
+      const tradesBrl = filteredFx.reduce((acc, n) => acc + (Number(n.liquido) || 0) * getUsdRateForDate(n.dataPregao), 0);
+      const bruto = tradesBrl;
+
+      const compensadoFx = bruto > 0 ? Math.min(bruto, totalFxLoss) : 0;
+      const novoPrejuizoFx = bruto < 0 ? Math.abs(bruto) : 0;
+      const saldoRestanteFx = Math.max(0, totalFxLoss - compensadoFx) + novoPrejuizoFx;
+
+      const base = bruto > 0 ? Math.max(0, bruto - totalFxLoss) : 0;
+      const impostoEst = base * 0.15;
+
+      document.getElementById("fx-loss-total").textContent = formatBRL(saldoRestanteFx, false);
+      const fxHint = document.getElementById("fx-loss-hint");
+      if (fxHint) {
+        fxHint.textContent =
+          `Inicial: ${formatBRL(totalFxLoss, false)} | Abatido pelos ganhos: ${formatBRL(compensadoFx, false)}` +
+          (novoPrejuizoFx > 0 ? ` | Novo prejuízo: +${formatBRL(novoPrejuizoFx, false)}` : "");
+      }
+      document.getElementById("fx-loss-tax-est").textContent = formatBRL(impostoEst, false);
+      const fxTaxHint = document.getElementById("fx-loss-tax-hint");
+      if (fxTaxHint) {
+        fxTaxHint.textContent = `Base: ${formatBRL(base, false)} × 15% (Lei 14.754/2023)`;
+      }
+    }
+
+    function renderAll() {
+      updatePinButtonLabel();
+      syncYearFilterOptions();
+      applyFilterDropdownsForActiveTab();
+      const mf = state.filters[activeTab] || { year: "ALL", month: "ALL" };
+      const yearVal = mf.year || "ALL";
+      const monthSelect = document.getElementById("filter-month");
+      const monthLabel = monthSelect.options[monthSelect.selectedIndex].text;
+      document.getElementById("period-summary-badge").textContent =
+        yearVal === "ALL" && mf.month === "ALL"
+          ? `Total acumulado geral (${state[activeTab].length} notas salvas)`
+          : `Filtro ${activeTab === "b3" ? "B3" : "Forex"}: ${monthLabel} / ${yearVal === "ALL" ? "Todos os anos" : yearVal}`;
+
+      renderB3();
+      renderB3Losses();
+      renderB3IrrfAntigo();
+      renderForex();
+      renderFxLosses();
+    }
+
+    function copyValue(elementId, btnEl) {
+      const text = document.getElementById(elementId).textContent.trim();
+      navigator.clipboard.writeText(text).then(() => {
+        const original = btnEl.textContent;
+        btnEl.textContent = "Copiado!";
+        setTimeout(() => {
+          btnEl.textContent = original;
+        }, 1400);
+      });
+    }
+
+    ["b3", "forex"].forEach((market) => {
+      const dropZone = document.getElementById(`drop-${market}`);
+      ["dragenter", "dragover"].forEach((evt) => {
+        dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropZone.classList.add("border-blue-400", "bg-blue-500/5");
+        });
+      });
+      ["dragleave", "drop"].forEach((evt) => {
+        dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropZone.classList.remove("border-blue-400", "bg-blue-500/5");
+        });
+      });
+      dropZone.addEventListener("drop", (e) => {
+        if (e.dataTransfer && e.dataTransfer.files) {
+          handleFiles(e.dataTransfer.files, market);
+        }
+      });
+    });
+
+    renderAll();
+
+
+    Object.assign(window, {
+      switchTab,
+      switchB3Submenu,
+      switchForexSubmenu,
+      onPeriodFilterChange,
+      handleFiles,
+      editIrrf,
+      editLiquido,
+      openDebugModal,
+      closeDebugModal,
+      removeNote,
+      clearNotes,
+      loadExampleNotes,
+      loadExampleForex,
+      exportBackupJSON,
+      importBackupJSON,
+      exportCSV,
+      copyValue,
+      addForexDeposit,
+      removeForexDeposit,
+      loadExampleDeposits,
+      addB3Loss,
+      onB3LossTypeChange,
+      removeB3Loss,
+      addB3IrrfAntigo,
+      removeB3IrrfAntigo,
+      addFxLoss,
+      removeFxLoss,
+      openPinSettingsModal,
+      closePinModal,
+      removeLossesPin,
+      submitPinModal
+    });
+
+    initFirebaseSync();
+
+  </script>
+</body>
+</html>
